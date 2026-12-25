@@ -17,7 +17,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE='Poperechnik_Android_project_v1.5_RELEASE.zip'
+          ARCHIVE='Poperechnik_Android_project_v1.7.1_STATION_FORMAT.zip'
           test -f "$ARCHIVE" || { echo "Missing $ARCHIVE in repository root" >&2; exit 1; }
           mkdir -p source
           unzip -q "$ARCHIVE" -d source
