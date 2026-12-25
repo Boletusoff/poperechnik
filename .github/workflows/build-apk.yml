@@ -16,7 +16,7 @@ jobs:
 
       - name: Unpack Android project
         run: |
-          unzip -q Poperechnik_Android_project.zip -d source
+          unzip -q Poperechnik_Android_project_v1.4_FIXED.zip -d source
           test -f source/android-poperechnik/settings.gradle
 
       - name: Set up JDK 17
