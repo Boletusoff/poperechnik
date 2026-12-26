@@ -174,3 +174,8 @@ if 'versionCode 41' not in g or "versionName '2.0.2'" not in g:
     raise SystemExit('Gradle metadata update failed')
 gradle.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 2.0.2 unified spreadsheet UI')
+# Apply the next spreadsheet UI/export revision.
+import gzip as _gzip, base64 as _base64
+_patch = _base64.b64decode((repo / 'scripts/patch_spreadsheet_210.py.gz.b64').read_text(encoding='ascii').strip())
+exec(compile(_gzip.decompress(_patch).decode('utf-8'), 'patch_spreadsheet_210.py', 'exec'))
+
