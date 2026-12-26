@@ -439,3 +439,23 @@ if 'versionCode 33' not in g or "versionName '1.7.15'" not in g:
     raise SystemExit('1.7.15 Gradle metadata update failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.15: keypad raised further; native IME disabled for every input field')
+
+
+# Version 1.7.16: show the conventional plus/minus symbol on the sign-toggle key.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+old_label = "sign.textContent=station?'+':'−';"
+new_label = "sign.textContent=station?'+':'±';"
+if html.count(old_label) != 1:
+    raise SystemExit('1.7.16: expected sign-key label expression not found exactly once')
+html = html.replace(old_label, new_label)
+html_path.write_text(html, encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 34', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.16'", g)
+if 'versionCode 34' not in g or "versionName '1.7.16'" not in g:
+    raise SystemExit('1.7.16 Gradle version update failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.16: sign-toggle key displays ±; picket fields continue to display +')
