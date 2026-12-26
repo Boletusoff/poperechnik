@@ -6,7 +6,8 @@ on:
     paths:
       - "Poperechnik_Android_project_v1.7.5_LABEL_ANCHORS.zip"
       - ".github/workflows/build-apk.yml"
-      - "scripts/prepare_179.py"
+      - "scripts/prepare_spreadsheet_2.py"
+      - "spreadsheet/index.html.gz.b64"
 
 permissions:
   contents: write
@@ -35,7 +36,7 @@ jobs:
           grep -nE "versionCode|versionName|applicationId" "$PROJECT_DIR/app/build.gradle" || true
 
       - name: Prepare Android project
-        run: python3 scripts/prepare_179.py "${{ steps.project.outputs.dir }}"
+        run: python3 scripts/prepare_spreadsheet_2.py "${{ steps.project.outputs.dir }}"
 
       - name: Read prepared version number
         id: version
