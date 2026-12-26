@@ -335,3 +335,33 @@ if 'versionCode 48' not in _gs or "versionName '2.1.7'" not in _gs:
     raise SystemExit('2.1.7: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.7: hide keyboard on long press')
+
+
+# 2.1.8: a movement gesture immediately dismisses the keyboard and scrolls the sheet.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+
+_old_drag = "document.addEventListener('pointermove',e=>{if(!dragging)return;if(Math.hypot(e.clientX-pointerStartX,e.clientY-pointerStartY)>10){clearTimeout(longPressTimer);longPressTimer=null;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('input[data-r]');if(hit)setRange(+hit.dataset.r,+hit.dataset.c,true);}});"
+if _old_drag not in _h:
+    raise SystemExit('2.1.8: range-drag pointer handler not found')
+_h = _h.replace(_old_drag, '', 1)
+
+_click_marker = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');"
+if _click_marker not in _h:
+    raise SystemExit('2.1.8: cell click handler not found')
+_h = _h.replace(_click_marker,
+    "let suppressNextCellClick=false;\n$('gridBody').addEventListener('pointermove',e=>{if(!dragging)return;if(Math.hypot(e.clientX-pointerStartX,e.clientY-pointerStartY)>10){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;suppressNextCellClick=true;setTimeout(()=>{suppressNextCellClick=false;},500);if($('keyboard').classList.contains('open')){hideKeyboard();const focused=document.activeElement;if(focused&&focused.matches&&focused.matches('input[data-r]'))focused.blur();}}},{passive:true});\n" + _click_marker, 1)
+_click_new = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}"
+if _click_new not in _h:
+    raise SystemExit('2.1.8: failed to add swipe-click suppression')
+_h = _h.replace(_click_marker, _click_new, 1)
+
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 49', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.8'", _gs)
+if 'versionCode 49' not in _gs or "versionName '2.1.8'" not in _gs:
+    raise SystemExit('2.1.8: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.8: swipe hides keyboard and scrolls')
