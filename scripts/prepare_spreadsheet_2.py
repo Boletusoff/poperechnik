@@ -662,3 +662,23 @@ if 'versionCode 58' not in _gs or "versionName '2.1.17'" not in _gs:
     raise SystemExit('2.1.17: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.17: reset marker mode to green when selecting a different cell')
+
+
+# 2.1.18: remove large mode-change toast hints. The marker itself communicates
+# the current state through its color/shape; keep the three actions unobtrusive.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_mode_toast = "paintSelection();toast(['Режим выделения','Режим копирования','Режим перемещения'][fillMode]);return;"
+_new_mode_toast = "paintSelection();return;"
+if _h.count(_old_mode_toast) != 1:
+    raise SystemExit('2.1.18: marker mode toast handler not found uniquely')
+_h = _h.replace(_old_mode_toast, _new_mode_toast, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 59', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.18'", _gs)
+if 'versionCode 59' not in _gs or "versionName '2.1.18'" not in _gs:
+    raise SystemExit('2.1.18: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.18: removed large mode-change hints; marker remains visual mode indicator')
