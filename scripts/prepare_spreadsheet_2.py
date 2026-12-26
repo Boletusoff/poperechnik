@@ -210,7 +210,7 @@ print('Prepared Poperechnik 2.1.1 compact cell toolbar')
 _hpath = root / 'app/src/main/assets/www/index.html'
 _h = _hpath.read_text(encoding='utf-8')
 _old_css = ".context{display:none;position:fixed;left:8px;top:8px;right:auto;bottom:auto;width:max-content;max-width:calc(100vw - 16px);z-index:60;background:#142b3b;color:white;border-radius:9px;padding:4px;box-shadow:0 3px 12px #10253644}.context.open{display:block}.context-title{display:none}.context-grid{display:flex;flex-flow:row nowrap;gap:4px;max-width:calc(100vw - 24px);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}.context-grid::-webkit-scrollbar{display:none}.context button{flex:0 0 auto;min-height:32px;border:0;border-radius:6px;background:#fff;color:#17384b;padding:5px 9px;font:600 12px inherit;touch-action:pan-x}.context button.danger{color:#a52d2d}"
-_new_css = ".context{display:none;position:fixed;top:8px;right:8px;left:auto;bottom:auto;width:min(248px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;z-index:60;background:#142b3b;color:white;border-radius:10px;padding:6px;box-shadow:0 4px 16px #10253655}.context.open{display:block}.context-title{display:none}.context-grid{display:flex;flex-flow:column nowrap;gap:4px;width:100%;max-width:100%;overflow:visible}.context-grid::-webkit-scrollbar{display:none}.context button{display:block;flex:0 0 auto;width:100%;min-height:36px;border:0;border-radius:7px;background:#fff;color:#17384b;padding:7px 10px;text-align:left;font:600 13px inherit;touch-action:manipulation}.context button.danger{color:#a52d2d}"
+_new_css = ".context{display:none;position:fixed;top:8px;right:8px;left:auto;bottom:auto;width:max-content;max-width:min(224px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;z-index:60;background:#142b3b;color:white;border-radius:9px;padding:4px;box-shadow:0 3px 12px #10253644}.context.open{display:block}.context-title{display:none}.context-grid{display:flex;flex-flow:column nowrap;gap:3px;width:max-content;max-width:100%;overflow:visible}.context-grid::-webkit-scrollbar{display:none}.context button{display:block;flex:0 0 auto;width:100%;min-height:36px;border:0;border-radius:6px;background:#fff;color:#17384b;padding:6px 8px;text-align:left;font:600 12px inherit;touch-action:manipulation}.context button.danger{color:#a52d2d}"
 if _old_css not in _h:
     raise SystemExit('2.1.2: current compact context CSS not found')
 _h = _h.replace(_old_css, _new_css, 1)
@@ -221,8 +221,8 @@ _h = _h[:_start] + _new_fn + _h[_end:]
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
-_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 43', _gs)
-_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.2'", _gs)
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 44', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.3'", _gs)
 if 'versionCode 43' not in _gs or "versionName '2.1.2'" not in _gs:
     raise SystemExit('2.1.2: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
