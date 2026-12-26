@@ -229,3 +229,37 @@ _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.2 vertical top-right long-press menu')
 
 # 2.1.3: keep Gradle version validation aligned with the prepared release.
+
+
+# 2.1.4: bind the profile drawing and its title to the currently selected table row.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_head = '<h2>Поперечник выбранной строки</h2><small id="profileStation" style="color:var(--muted)">—</small>'
+_new_head = '<h2 id="profileTitle">Поперечник —</h2>'
+if _old_head not in _h:
+    raise SystemExit('2.1.4: profile heading markup not found')
+_h = _h.replace(_old_head, _new_head, 1)
+_old_range = "function setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}paintSelection();if(!extend){const v=get(r,c);$('formulaInput').value=v;}}"
+_new_range = "function setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}paintSelection();updateProfile();if(!extend){const v=get(r,c);$('formulaInput').value=v;}}"
+if _old_range not in _h:
+    raise SystemExit('2.1.4: setRange function not found')
+_h = _h.replace(_old_range, _new_range, 1)
+_old_range_pick = "rangeSelectionJustCompleted=true;paintSelection();toast('Диапазон выделен. Выбери «Интерполяция» в меню.');"
+_new_range_pick = "rangeSelectionJustCompleted=true;paintSelection();updateProfile();toast('Диапазон выделен. Выбери «Интерполяция» в меню.');"
+if _old_range_pick not in _h:
+    raise SystemExit('2.1.4: range selection completion handler not found')
+_h = _h.replace(_old_range_pick, _new_range_pick, 1)
+_old_station = "const pk=get(r,0);$('profileStation').textContent=pk||'Строка '+(r+1);"
+_new_station = "const pk=String(get(r,0)??'').trim();$('profileTitle').textContent=pk?'Поперечник ПК '+pk.replace(/^ПК\\\\s*/i,''):'Поперечник —';"
+if _old_station not in _h:
+    raise SystemExit('2.1.4: profile station label code not found')
+_h = _h.replace(_old_station, _new_station, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 45', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.4'", _gs)
+if 'versionCode 45' not in _gs or "versionName '2.1.4'" not in _gs:
+    raise SystemExit('2.1.4: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.4 selected-row profile')
