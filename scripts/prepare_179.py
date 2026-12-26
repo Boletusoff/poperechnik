@@ -143,3 +143,83 @@ if 'versionCode 29' not in g or "versionName '1.7.11'" not in g:
     raise SystemExit('Gradle metadata update to 1.7.11 failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.11: native signed numeric keypad, no +/- overlay')
+
+
+# Version 1.7.12: request Android's signed decimal keypad for every numeric field,
+# and respect the system status-bar inset so the app title cannot overlap the clock.
+java_path = root / 'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+java = java_path.read_text(encoding='utf-8')
+if 'class SignedNumericWebView' not in java:
+    java = java.replace(
+        'import android.view.View;\n',
+        'import android.view.View;\nimport android.view.WindowInsets;\nimport android.view.inputmethod.EditorInfo;\nimport android.view.inputmethod.InputConnection;\nimport android.view.inputmethod.InputMethodManager;\nimport android.text.InputType;\n'
+    )
+    java = java.replace(
+        'public class MainActivity extends Activity {\n    private WebView webView;',
+        '''class SignedNumericWebView extends WebView {
+    private boolean signedNumericInput;
+    SignedNumericWebView(Context context) { super(context); }
+    void setSignedNumericInput(boolean enabled) { signedNumericInput = enabled; }
+    @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        InputConnection connection = super.onCreateInputConnection(outAttrs);
+        if (connection != null && signedNumericInput) {
+            outAttrs.inputType = InputType.TYPE_CLASS_NUMBER
+                    | InputType.TYPE_NUMBER_FLAG_DECIMAL
+                    | InputType.TYPE_NUMBER_FLAG_SIGNED;
+            outAttrs.imeOptions |= EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+        }
+        return connection;
+    }
+}
+
+public class MainActivity extends Activity {
+    private SignedNumericWebView webView;'''
+    )
+    java = java.replace('webView = new WebView(this);',
+                        'webView = new SignedNumericWebView(this);')
+    java = java.replace(
+        'webView.addJavascriptInterface(new PrintBridge(), "AndroidPrint");',
+        'webView.addJavascriptInterface(new PrintBridge(), "AndroidPrint");\n        webView.addJavascriptInterface(new InputBridge(), "AndroidInput");\n        webView.setOnApplyWindowInsetsListener((v, insets) -> {\n            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);\n            return insets;\n        });'
+    )
+    java = java.replace(
+        '    private class PrintBridge {',
+        '''    private class InputBridge {
+        @JavascriptInterface public void setNumericFocused(boolean enabled) {
+            runOnUiThread(() -> {
+                if (webView == null) return;
+                webView.setSignedNumericInput(enabled);
+                if (enabled) {
+                    webView.post(() -> {
+                        InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null && webView != null) imm.restartInput(webView);
+                    });
+                }
+            });
+        }
+    }
+
+    private class PrintBridge {'''
+    )
+if 'class SignedNumericWebView' not in java or 'AndroidInput' not in java or 'getSystemWindowInsetTop' not in java:
+    raise SystemExit('Android signed-keyboard / status-inset patch did not apply')
+java_path.write_text(java, encoding='utf-8')
+
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+needle = "const numericSelector='input#L,input#i1,input#h1,input#i2,input#m,input#iy1,input#iy2,input#thicknessValue,input[data-row]:not([data-key=\"pk\"]),input[data-anchor-y]';"
+if 'AndroidInput.setNumericFocused' not in html:
+    if html.count(needle) != 1: raise SystemExit('Numeric selector hook point missing or duplicated')
+    html = html.replace(needle, needle + """
+document.addEventListener('focusin',e=>{if(window.AndroidInput)AndroidInput.setNumericFocused(!!(e.target.matches&&e.target.matches(numericSelector)));},true);
+document.addEventListener('focusout',e=>{if(window.AndroidInput&&e.target.matches&&e.target.matches(numericSelector))AndroidInput.setNumericFocused(false);},true);
+""")
+html_path.write_text(html, encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 30', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.12'", g)
+if 'versionCode 30' not in g or "versionName '1.7.12'" not in g:
+    raise SystemExit('Gradle metadata update to 1.7.12 failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.12: native signed decimal keypad and status-bar inset')
