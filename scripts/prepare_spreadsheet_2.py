@@ -18,7 +18,28 @@ sub("function showKeyboard(el){$('keyboard').classList.add('open');document.body
     'picketage keyboard sign')
 sub("}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='decimal')",
     "}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='stationplus'){if(!v.includes('+')&&v.length)v=v.slice(0,a)+'+'+v.slice(b);}else if(key==='decimal')",
+
     'picketage plus key')
+
+# Make the entire sheet move horizontally as one surface; no frozen row-number or ПК columns.
+sub(".grid th:first-child{min-width:42px;width:42px;left:0;z-index:8;text-align:center;padding:6px}.grid td:first-child{position:sticky;left:0;z-index:3;min-width:42px;width:42px;background:#f5f8fa;text-align:center;color:#71838d;font-size:12px}.grid th:nth-child(2),.grid td:nth-child(2){position:sticky;left:42px;z-index:5;min-width:126px}.grid th:nth-child(2){z-index:9;background:#edf3f6}.grid td:nth-child(2){background:#fbfdfe}",
+    ".grid th:first-child{min-width:42px;width:42px;text-align:center;padding:6px}.grid td:first-child{min-width:42px;width:42px;background:#f5f8fa;text-align:center;color:#71838d;font-size:12px}.grid th:nth-child(2),.grid td:nth-child(2){min-width:126px}",
+    'remove frozen columns')
+
+# Context actions are invoked only by the long-press timer, never by an ordinary pointer release.
+sub("document.addEventListener('pointerup',()=>{clearTimeout(longPressTimer);if(!dragging)return;dragging=false;const b=rangeBounds();if(b.r0!==b.r1||b.c0!==b.c1)openMenu();});",
+    "document.addEventListener('pointerup',()=>{clearTimeout(longPressTimer);dragging=false;});",
+    'long-press only context menu')
+
+# Keep the selected cell and custom keyboard alive across context-menu actions that rerender the grid.
+sub("function openMenu(){const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;$('contextMenu').classList.add('open');}\nfunction closeMenu(){$('contextMenu').classList.remove('open');}",
+    "let restoreKeyboardAfterMenu=false;\nfunction openMenu(){restoreKeyboardAfterMenu=$('keyboard').classList.contains('open');const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;$('contextMenu').classList.add('open');}\nfunction closeMenu(){$('contextMenu').classList.remove('open');if(restoreKeyboardAfterMenu){restoreKeyboardAfterMenu=false;setTimeout(()=>{const el=cellInput(state.active.r,state.active.c);if(el){activeInput=el;el.focus();showKeyboard(el);}},0);}}",
+    'restore keyboard after menu')
+
+# Reserve a clear vertical lane between the context panel and the on-screen keypad.
+sub("bottom:calc(225px + env(safe-area-inset-bottom));z-index:60",
+    "bottom:calc(255px + env(safe-area-inset-bottom));max-height:42vh;overflow-y:auto;z-index:60",
+    'separate context panel from keyboard')
 
 for required in ['id="grid"', 'function interpolateRange()', 'function insertFunction()', 'function updateProfile()', "STORE='poperechnik.sheet.v2'"]:
     if required not in html:
