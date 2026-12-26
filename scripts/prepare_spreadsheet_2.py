@@ -596,7 +596,7 @@ if _start < 0 or _end < 0:
     raise SystemExit('2.1.15: old fill drag handlers not found')
 _new_handlers = """$('gridBody').addEventListener('pointerdown',e=>{const h=e.target.closest('.fill-handle');if(!h)return;e.preventDefault();e.stopPropagation();const b=rangeBounds();fillDrag={pointerId:e.pointerId,mode:fillMode,src:{...b},dest:{...b},startX:e.clientX,startY:e.clientY,moved:false};try{$('gridBody').setPointerCapture(e.pointerId);}catch(_){}});
 function translatedFormula(v,dr,dc){return String(v).replace(/(\\$?)([A-Z]{1,3})(\\$?)(\\d+)/g,(m,ca,letters,ra,row)=>{let ix=0;for(const ch of letters)ix=ix*26+ch.charCodeAt(0)-64;let col=ca?ix:Math.max(1,ix+dc),rr=ra?+row:Math.max(1,+row+dr);let name='';while(col){const rem=(col-1)%26;name=String.fromCharCode(65+rem)+name;col=Math.floor((col-1)/26);}return ca+name+ra+rr;});}
-document.addEventListener('pointermove',e=>{if(!fillDrag)return;if(!fillDrag.moved&&Math.hypot(e.clientX-fillDrag.startX,e.clientY-fillDrag.startY)<8)return;fillDrag.moved=true;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('td[data-r][data-c]');if(!hit)return;const r=+hit.dataset.r,c=+hit.dataset.c,s=fillDrag.src;if(fillDrag.mode===2){const h=s.r1-s.r0+1,w=s.c1-s.c0+1;const r0=Math.max(0,Math.min(state.rows.length-h,r)),c0=Math.max(0,Math.min(state.columns.length-w,c));fillDrag.dest={r0,c0,r1:r0+h-1,c1:c0+w-1};}else fillDrag.dest={r0:Math.min(s.r0,r),r1:Math.max(s.r1,r),c0:Math.min(s.c0,c),c1:Math.max(s.c1,c)};if(fillDrag.mode===0)state.range={r0:fillDrag.dest.r0,c0:fillDrag.dest.c0,r1:fillDrag.dest.r1,c1:fillDrag.dest.c1};paintSelection();});
+document.addEventListener('pointermove',e=>{if(!fillDrag)return;if(!fillDrag.moved&&Math.hypot(e.clientX-fillDrag.startX,e.clientY-fillDrag.startY)<8)return;fillDrag.moved=true;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('input[data-r][data-c]');if(!hit)return;const r=+hit.dataset.r,c=+hit.dataset.c,s=fillDrag.src;if(fillDrag.mode===2){const h=s.r1-s.r0+1,w=s.c1-s.c0+1;const r0=Math.max(0,Math.min(state.rows.length-h,r)),c0=Math.max(0,Math.min(state.columns.length-w,c));fillDrag.dest={r0,c0,r1:r0+h-1,c1:c0+w-1};}else fillDrag.dest={r0:Math.min(s.r0,r),r1:Math.max(s.r1,r),c0:Math.min(s.c0,c),c1:Math.max(s.c1,c)};if(fillDrag.mode===0)state.range={r0:fillDrag.dest.r0,c0:fillDrag.dest.c0,r1:fillDrag.dest.r1,c1:fillDrag.dest.c1};paintSelection();});
 document.addEventListener('pointerup',e=>{if(!fillDrag)return;const drag=fillDrag;fillDrag=null;const s=drag.src,d=drag.dest;if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();toast(['Режим выделения','Режим копирования','Режим перемещения'][fillMode]);return;}if(d.r0===s.r0&&d.r1===s.r1&&d.c0===s.c0&&d.c1===s.c1)return;if(drag.mode===0){state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};paintSelection();return;}snapshot();const height=s.r1-s.r0+1,width=s.c1-s.c0+1,matrix=[];for(let r=0;r<height;r++){const row=[];for(let c=0;c<width;c++)row.push(get(s.r0+r,s.c0+c));matrix.push(row);}if(drag.mode===1){for(let r=d.r0;r<=d.r1;r++)for(let c=d.c0;c<=d.c1;c++){if(r>=s.r0&&r<=s.r1&&c>=s.c0&&c<=s.c1)continue;const sr=(r-s.r0+height)%height,sc=(c-s.c0+width)%width;let v=matrix[sr][sc];if(typeof v==='string'&&v.startsWith('='))v=translatedFormula(v,r-(s.r0+sr),c-(s.c0+sc));set(r,c,v);}}else{for(let r=s.r0;r<=s.r1;r++)for(let c=s.c0;c<=s.c1;c++){if(r<d.r0||r>d.r1||c<d.c0||c>d.c1)set(r,c,'');}for(let r=0;r<height;r++)for(let c=0;c<width;c++)set(d.r0+r,d.c0+c,matrix[r][c]);}state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};render();save();toast(drag.mode===1?'Ячейки скопированы.':'Диапазон перемещён.');});
 
 """
@@ -689,29 +689,37 @@ print('Prepared Poperechnik 2.1.18: removed large mode-change hints; marker rema
 _hpath = root / 'app/src/main/assets/www/index.html'
 _h = _hpath.read_text(encoding='utf-8')
 _range_menu_js = r"""
-let rangeMenuPress=false,rangeMenuLong=false,rangeMenuTimer=null,rangeMenuX=0,rangeMenuY=0;
+// Intercept interaction inside an existing multi-cell selection before cell handlers
+// can replace it with a single-cell selection. Long press opens the range menu.
+let rangeMenuPress=false,rangeMenuTimer=null,rangeMenuX=0,rangeMenuY=0,rangeMenuSuppressClick=false;
 const rangeMenuGrid=$('gridBody');
-rangeMenuGrid.addEventListener('pointerdown',e=>{
-  const cell=e.target.closest('input[data-r]');if(!cell)return;
+function rangeMenuCell(e){
+  const cell=e.target.closest('input[data-r][data-c]');if(!cell)return null;
   const r=+cell.dataset.r,c=+cell.dataset.c,b=rangeBounds();
-  const multi=b.r0!==b.r1||b.c0!==b.c1;
-  const inside=r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1;
-  if(!multi||!inside)return;
-  e.stopImmediatePropagation();
-  rangeMenuPress=true;rangeMenuLong=false;rangeMenuX=e.clientX;rangeMenuY=e.clientY;
-  clearTimeout(rangeMenuTimer);
-  rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;rangeMenuLong=true;hideKeyboard();openMenu();},560);
-},true);
-rangeMenuGrid.addEventListener('pointermove',e=>{if(rangeMenuPress&&Math.hypot(e.clientX-rangeMenuX,e.clientY-rangeMenuY)>10){clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuLong=false;}},true);
-rangeMenuGrid.addEventListener('click',e=>{
-  if(!rangeMenuPress)return;
+  if(b.r0===b.r1&&b.c0===b.c1)return null;
+  return r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1?cell:null;
+}
+rangeMenuGrid.addEventListener('pointerdown',e=>{
+  if(!rangeMenuCell(e))return;
   e.preventDefault();e.stopImmediatePropagation();
-  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;
-  if(!rangeMenuLong){hideKeyboard();openMenu();}
-  rangeMenuPress=false;rangeMenuLong=false;
+  rangeMenuPress=true;rangeMenuSuppressClick=true;rangeMenuX=e.clientX;rangeMenuY=e.clientY;
+  clearTimeout(rangeMenuTimer);
+  rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;hideKeyboard();openMenu();},560);
+},true);
+rangeMenuGrid.addEventListener('pointermove',e=>{
+  if(rangeMenuPress&&Math.hypot(e.clientX-rangeMenuX,e.clientY-rangeMenuY)>12){
+    clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;
+  }
+},true);
+rangeMenuGrid.addEventListener('pointerup',()=>{
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;
 },true);
 rangeMenuGrid.addEventListener('pointercancel',()=>{
-  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuLong=false;
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuSuppressClick=false;
+},true);
+rangeMenuGrid.addEventListener('click',e=>{
+  if(!rangeMenuSuppressClick)return;
+  e.preventDefault();e.stopImmediatePropagation();rangeMenuSuppressClick=false;
 },true);
 """
 if _h.count('</script>') != 1:
@@ -745,9 +753,10 @@ const __paintSelectionWithDragPreview = paintSelection;
 paintSelection = function(){
   __paintSelectionWithDragPreview();
   const drag = fillDrag && (fillDrag.mode===1 || fillDrag.mode===2) ? fillDrag : null;
-  const cells = document.querySelectorAll('#gridBody td[data-r][data-c]');
-  cells.forEach(td=>{
-    const r=+td.dataset.r,c=+td.dataset.c;
+  const cells = document.querySelectorAll('#gridBody input[data-r][data-c]');
+  cells.forEach(input=>{
+    const td=input.closest('td');if(!td)return;
+    const r=+input.dataset.r,c=+input.dataset.c;
     const src=!!drag && r>=drag.src.r0&&r<=drag.src.r1&&c>=drag.src.c0&&c<=drag.src.c1;
     const dst=!!drag && r>=drag.dest.r0&&r<=drag.dest.r1&&c>=drag.dest.c0&&c<=drag.dest.c1;
     td.classList.toggle('drag-source',src);
@@ -763,7 +772,7 @@ _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
 _gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 61', _gs)
 _gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.20'", _gs)
-if 'versionCode 61' not in _gs or "versionName '2.1.20'" not in _gs:
+if 'versionCode 62' not in _gs or "versionName '2.1.21'" not in _gs:
     raise SystemExit('2.1.20: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.20: blue source and orange destination range indicators')
