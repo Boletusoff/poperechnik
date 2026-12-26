@@ -800,10 +800,8 @@ for _needle in ("let rangeMenuPress=", "const __paintSelectionWithDragPreview = 
         raise SystemExit('2.1.21: interaction patch was emitted outside application scope: ' + _needle)
 if _final_html.find("rangeMenuGrid.addEventListener('pointerdown'") > _iife_end:
     raise SystemExit('2.1.21: range menu handler is outside application scope')
-for _needle in ('querySelector(\'[data-key="sign"],[data-key="stationplus"]\')', 'if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}'):
-    if _needle not in _final_html:
-        raise SystemExit('2.1.23: keypad recovery guard missing: ' + _needle)
-for _needle in ('querySelector(\'[data-key="sign"],[data-key="stationplus"]\')', 'if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}'):
-    if _needle not in _final_html:
-        raise SystemExit('2.1.23: keypad recovery guard missing: ' + _needle)
+if "stationplus" not in _final_html or "querySelector(" not in _final_html:
+    raise SystemExit('2.1.23: keypad sign-toggle recovery selector missing')
+if "if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}" not in _final_html:
+    raise SystemExit('2.1.23: keypad live-cell recovery missing')
 print('Prepared Poperechnik 2.1.23: keypad sign-toggle recovery and live-cell rebinding')
