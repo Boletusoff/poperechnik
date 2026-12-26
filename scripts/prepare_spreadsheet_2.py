@@ -14,8 +14,9 @@ def sub(old, new, name):
     html = html.replace(old, new)
 
 sub("function showKeyboard(el){$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
-    "function showKeyboard(el){const sign=$('keyboard').querySelector('[data-key=\\\"sign\\\"]');const station=state.columns[+el.dataset.c]?.type==='station';sign.dataset.key=station?'stationplus':'sign';sign.textContent=station?'+':'±';$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
+    "function showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\\\"sign\\\"],[data-key=\\\"stationplus\\\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.key=station?'stationplus':'sign';sign.textContent=station?'+':'±';}$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
     'picketage keyboard sign')
+sub("const el=activeInput,key=btn.dataset.key;","let el=activeInput;if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}if(!el)return;const key=btn.dataset.key;",'rebind keypad target after table rerender')
 sub("}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='decimal')",
     "}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='stationplus'){if(!v.includes('+')&&v.length)v=v.slice(0,a)+'+'+v.slice(b);}else if(key==='decimal')",
 
@@ -784,10 +785,10 @@ print('Prepared Poperechnik 2.1.20: blue source and orange destination range ind
 # 2.1.21: correct version after applying the 2.1.20 base patch.
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
-_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 63', _gs)
-_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.22'", _gs)
-if 'versionCode 63' not in _gs or "versionName '2.1.22'" not in _gs:
-    raise SystemExit('2.1.22: Gradle version update failed')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 64', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.23'", _gs)
+if 'versionCode 64' not in _gs or "versionName '2.1.23'" not in _gs:
+    raise SystemExit('2.1.23: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 # Build-time guard: interaction patches must run inside the application IIFE,
 # where table state and helper functions (rangeBounds, openMenu, fillDrag) are scoped.
@@ -800,4 +801,7 @@ for _needle in ("let rangeMenuPress=", "const __paintSelectionWithDragPreview = 
         raise SystemExit('2.1.21: interaction patch was emitted outside application scope: ' + _needle)
 if _final_html.find("rangeMenuGrid.addEventListener('pointerdown'") > _iife_end:
     raise SystemExit('2.1.21: range menu handler is outside application scope')
-print('Prepared Poperechnik 2.1.22: verified in-scope range menu and drag preview')
+for _needle in ('querySelector(\'[data-key="sign"],[data-key="stationplus"]\')', 'if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}'):
+    if _needle not in _final_html:
+        raise SystemExit('2.1.23: keypad recovery guard missing: ' + _needle)
+print('Prepared Poperechnik 2.1.23: keypad sign-toggle recovery and live-cell rebinding')
