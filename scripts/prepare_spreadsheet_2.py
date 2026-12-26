@@ -50,6 +50,25 @@ sub("bottom:calc(225px + env(safe-area-inset-bottom));z-index:60",
     "bottom:calc(255px + env(safe-area-inset-bottom));max-height:42vh;overflow-y:auto;z-index:60",
     'separate context panel from keyboard')
 
+
+# Pinch-to-zoom on the spreadsheet. Two-finger gestures are handled by the
+# scroll viewport; one-finger native panning remains available.
+sub(".grid{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%;font-size:13px}",
+    ".grid{border-collapse:separate;border-spacing:0;min-width:max-content;width:100%;font-size:13px;zoom:var(--grid-zoom,1);transform-origin:top left}",
+    'spreadsheet zoom styling')
+sub(".keyboard.open{display:grid}.keyboard button{height:48px",
+    ".keyboard.open{display:grid}.keyboard button.kb-hide{grid-column:1/-1;height:30px;font-size:13px;background:#d5dde1}.keyboard button{height:48px",
+    'keyboard hide control styling')
+sub('<div class="keyboard" id="keyboard" role="group" aria-label="Цифровая клавиатура Поперечника">\\n<button data-key="1">',
+    '<div class="keyboard" id="keyboard" role="group" aria-label="Цифровая клавиатура Поперечника">\\n<button class="kb-hide" data-key="hide">Скрыть клавиатуру ↓</button><button data-key="1">',
+    'keyboard hide control')
+sub("const el=activeInput,key=btn.dataset.key;let a=el.selectionStart??el.value.length",
+    "const el=activeInput,key=btn.dataset.key;if(key==='hide'){hideKeyboard();return;}let a=el.selectionStart??el.value.length",
+    'keyboard hide action')
+sub("$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});",
+    "$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});\\nlet pinchStartDistance=0,pinchStartZoom=1,currentGridZoom=1;\\nconst gridScroll=$('gridBody').closest('.grid-scroll');\\nconst touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);\\ngridScroll.addEventListener('touchstart',e=>{if(e.touches.length===2){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;pinchStartDistance=touchDistance(e.touches);pinchStartZoom=currentGridZoom;}},{passive:true});\\ngridScroll.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchStartDistance>0){e.preventDefault();const next=Math.max(.65,Math.min(1.6,pinchStartZoom*touchDistance(e.touches)/pinchStartDistance));currentGridZoom=Math.round(next*100)/100;$('grid').style.setProperty('--grid-zoom',String(currentGridZoom));}},{passive:false});\\nconst finishPinch=()=>{pinchStartDistance=0;};gridScroll.addEventListener('touchend',finishPinch,{passive:true});gridScroll.addEventListener('touchcancel',finishPinch,{passive:true});",
+    'two finger pinch zoom')
+
 for required in ['id="grid"', 'function interpolateRange()', 'function insertFunction()', 'function updateProfile()', "STORE='poperechnik.sheet.v2'"]:
     if required not in html:
         raise SystemExit('Spreadsheet source validation failed: ' + required)
