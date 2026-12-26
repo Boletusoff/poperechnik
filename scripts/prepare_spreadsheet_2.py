@@ -365,3 +365,29 @@ if 'versionCode 49' not in _gs or "versionName '2.1.8'" not in _gs:
     raise SystemExit('2.1.8: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.8: swipe hides keyboard and scrolls')
+
+
+# 2.1.9: Android WebView may cancel pointer events when native touch scrolling starts.
+# Observe touch movement directly, dismiss the custom keypad, and allow the next tap
+# to reopen it even when the previous touch was a scroll gesture.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_touch_anchor = "let suppressNextCellClick=false;"
+if _h.count(_touch_anchor) != 1:
+    raise SystemExit('2.1.9: click suppression state not found')
+_touch_code = """let touchStartX=0,touchStartY=0,touchDidMove=false;
+$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;},{passive:true});
+$('gridBody').addEventListener('touchmove',e=>{if(e.touches.length!==1)return;if(Math.hypot(e.touches[0].clientX-touchStartX,e.touches[0].clientY-touchStartY)>9){touchDidMove=true;clearTimeout(longPressTimer);longPressTimer=null;dragging=false;suppressNextCellClick=true;if($('keyboard').classList.contains('open')){hideKeyboard();const focused=document.activeElement;if(focused&&focused.matches&&focused.matches('input[data-r]'))focused.blur();}}},{passive:true});
+$('gridBody').addEventListener('touchend',()=>{if(touchDidMove){setTimeout(()=>{suppressNextCellClick=false;},700);}touchDidMove=false;},{passive:true});
+$('gridBody').addEventListener('touchcancel',()=>{touchDidMove=false;suppressNextCellClick=false;clearTimeout(longPressTimer);longPressTimer=null;dragging=false;},{passive:true});
+"""
+_h = _h.replace(_touch_anchor, _touch_anchor + "\n" + _touch_code, 1)
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 50', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.9'", _gs)
+if 'versionCode 50' not in _gs or "versionName '2.1.9'" not in _gs:
+    raise SystemExit('2.1.9: Gradle version update failed')
+_hpath.write_text(_h, encoding='utf-8')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.9: touch scrolling dismisses keypad; next tap reopens it')
