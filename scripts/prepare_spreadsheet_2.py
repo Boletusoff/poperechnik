@@ -195,7 +195,7 @@ if _old_css not in _h:
 _h = _h.replace(_old_css, _new_css, 1)
 _new_fn = """function openMenu(){const b=rangeBounds();$('contextTitle').textContent='Выделено: '+address(b.r0,b.c0)+':'+address(b.r1,b.c1);const panel=$('contextMenu'),selector='td[data-r="'+state.active.r+'"][data-c="'+state.active.c+'"]',cell=$('gridBody').querySelector(selector),rect=cell?.getBoundingClientRect();panel.classList.add('open');const keyboardOpen=$('keyboard').classList.contains('open'),bottomLimit=window.innerHeight-(keyboardOpen?260:8),panelHeight=panel.offsetHeight;let top=rect?rect.top-panelHeight-6:8;if(top<8&&rect)top=rect.bottom+6;if(top+panelHeight>bottomLimit)top=Math.max(8,bottomLimit-panelHeight);let left=rect?Math.min(Math.max(8,rect.left),window.innerWidth-panel.offsetWidth-8):8;panel.style.top=top+'px';panel.style.left=left+'px';}"""
 _line_start = _h.index("function openMenu(){")
-_line_end = _h.index("\\n", _line_start)
+_line_end = _h.index("\n", _line_start)
 _h = _h[:_line_start] + _new_fn + _h[_line_end:]
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
