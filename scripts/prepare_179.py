@@ -106,3 +106,40 @@ if 'versionCode 28' not in gradle or "versionName '1.7.10'" not in gradle:
     raise SystemExit('Version 1.7.10 metadata validation failed')
 gradle_path.write_text(gradle, encoding='utf-8')
 print('Prepared Poperechnik 1.7.10: decimal keypad, strict numeric input, and ± sign button')
+
+
+# Version 1.7.11: use native signed decimal number fields; remove the separate +/- overlay.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+html = html.replace('<button id="numericSignToggle" type="button" aria-label="Поставить или убрать минус" title="Поставить или убрать минус">±</button>\n', '')
+html = re.sub(r'\\n#numericSignToggle\\{[^\\n]*', '', html)
+start = html.find("const signButton=$('numericSignToggle');")
+if start >= 0:
+    end_marker = "signButton.addEventListener('click',()=>{const el=activeNumericInput;if(!el)return;el.value=el.value.startsWith('-')?el.value.slice(1):'-'+el.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();});"
+    end = html.find(end_marker, start)
+    if end < 0: raise SystemExit('Could not locate +/- button logic end')
+    html = html[:start] + html[end+len(end_marker):]
+for field in ['L','i1','h1','i2','m','iy1','iy2','thicknessValue']:
+    pattern = f'<input id="{field}" type="text" inputmode="decimal"'
+    if html.count(pattern) != 1: raise SystemExit(f'Expected one decimal input for {field}, found {html.count(pattern)}')
+    html = html.replace(pattern, f'<input id="{field}" type="number" step="any" inputmode="decimal"')
+old = 'type="text" inputmode="decimal" autocomplete="off" spellcheck="false" ${k===\'pk\'?\'placeholder="0+23,50"\':\'\'}'
+new = '${k===\'pk\'?\'type="text" inputmode="decimal" placeholder="0+23,50"\':\'type="number" step="any" inputmode="decimal"\'} autocomplete="off" spellcheck="false"'
+if old not in html: raise SystemExit('Could not locate generated schedule numeric inputs')
+html = html.replace(old,new)
+old_anchor = 'data-anchor-y type="text" inputmode="decimal"'
+if html.count(old_anchor)!=1: raise SystemExit('Could not locate interpolation numeric input')
+html=html.replace(old_anchor,'data-anchor-y type="number" step="any" inputmode="decimal"')
+# The browser's native number input enforces numeric-only entry and supports a leading minus.
+# Keep the application's parser and all calculations unchanged.
+if 'numericSignToggle' in html: raise SystemExit('Separate +/- button remains')
+if 'input#L' not in html or 'type="number" step="any"' not in html: raise SystemExit('Signed number input conversion failed')
+html_path.write_text(html, encoding='utf-8')
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\\s+\\d+', 'versionCode 29', g)
+g = re.sub(r"versionName\\s+'[^']+'", "versionName '1.7.11'", g)
+if 'versionCode 29' not in g or "versionName '1.7.11'" not in g:
+    raise SystemExit('Gradle metadata update to 1.7.11 failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.11: native signed numeric keypad, no +/- overlay')
