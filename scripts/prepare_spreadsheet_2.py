@@ -560,3 +560,55 @@ if 'versionCode 55' not in _gs or "versionName '2.1.14'" not in _gs:
     raise SystemExit('2.1.14: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.14: only deliberate long press opens context menu; next cell tap restores keypad')
+
+# 2.1.15: replace the fill popup with a three-state selection handle.
+# Tap cycles: green=extend selection, amber=copy/fill, blue=four-way move.
+# Drag performs the action selected by the current handle state.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+
+_old_css = ".fill-handle{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;padding:0;border:2px solid #fff;border-radius:3px;background:#176b87;z-index:7;touch-action:none;box-shadow:0 0 0 1px #176b87}"
+_new_css = ".fill-handle{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;padding:0;border:2px solid #fff;border-radius:4px;background:#159447;color:#fff;font:bold 12px Arial;line-height:13px;text-align:center;z-index:7;touch-action:none;box-shadow:0 0 0 1px #159447}.fill-handle.mode-1{background:#e3a21a;box-shadow:0 0 0 1px #e3a21a}.fill-handle.mode-2{width:23px;height:23px;right:-4px;bottom:-4px;border-radius:50%;background:#176b87;font-size:17px;line-height:18px;box-shadow:0 0 0 1px #176b87}"
+if _h.count(_old_css) != 1:
+    raise SystemExit('2.1.15: fill handle CSS not found uniquely')
+_h = _h.replace(_old_css, _new_css, 1)
+
+_h = _h.replace("handle=(r===bnd.r1&&i===bnd.c1)?'<button class=\"fill-handle\" type=\"button\" aria-label=\"Протянуть заполнение\"></button>':'';",
+                "handle=(r===bnd.r1&&i===bnd.c1)?'<button class=\"fill-handle mode-'+fillMode+'\" type=\"button\" aria-label=\"Режим маркера\">'+(fillMode===2?'✥':'')+'</button>':'';", 1)
+if "mode-'+fillMode" not in _h:
+    raise SystemExit('2.1.15: render fill handle markup replacement failed')
+
+_h = _h.replace("let fillDrag=null;",
+                "let fillMode=0,fillDrag=null;", 1)
+if "let fillMode=0,fillDrag=null;" not in _h:
+    raise SystemExit('2.1.15: fill drag state not found')
+
+_old_paint = "h.className='fill-handle';h.type='button';h.setAttribute('aria-label','Протянуть заполнение');end.appendChild(h);"
+_new_paint = "h.className='fill-handle mode-'+fillMode;h.type='button';h.setAttribute('aria-label','Режим маркера: '+(['выделение','копирование','перемещение'][fillMode]));h.textContent=fillMode===2?'✥':'';end.appendChild(h);"
+if _h.count(_old_paint) != 1:
+    raise SystemExit('2.1.15: selection marker creation not found uniquely')
+_h = _h.replace(_old_paint, _new_paint, 1)
+
+_start = _h.find("$('gridBody').addEventListener('pointerdown',e=>{const h=e.target.closest('.fill-handle');")
+_end_marker = "});\n\nlet pinchStartDistance="
+_end = _h.find(_end_marker, _start)
+if _start < 0 or _end < 0:
+    raise SystemExit('2.1.15: old fill drag handlers not found')
+_new_handlers = """$('gridBody').addEventListener('pointerdown',e=>{const h=e.target.closest('.fill-handle');if(!h)return;e.preventDefault();e.stopPropagation();const b=rangeBounds();fillDrag={pointerId:e.pointerId,mode:fillMode,src:{...b},dest:{...b},startX:e.clientX,startY:e.clientY,moved:false};try{$('gridBody').setPointerCapture(e.pointerId);}catch(_){}});
+function translatedFormula(v,dr,dc){return String(v).replace(/(\\$?)([A-Z]{1,3})(\\$?)(\\d+)/g,(m,ca,letters,ra,row)=>{let ix=0;for(const ch of letters)ix=ix*26+ch.charCodeAt(0)-64;const col=ca?ix:Math.max(1,ix+dc),rr=ra?+row:Math.max(1,+row+dr);let name='';while(col){const rem=(col-1)%26;name=String.fromCharCode(65+rem)+name;col=Math.floor((col-1)/26);}return ca+name+ra+rr;});}
+document.addEventListener('pointermove',e=>{if(!fillDrag)return;if(!fillDrag.moved&&Math.hypot(e.clientX-fillDrag.startX,e.clientY-fillDrag.startY)<8)return;fillDrag.moved=true;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('td[data-r][data-c]');if(!hit)return;const r=+hit.dataset.r,c=+hit.dataset.c,s=fillDrag.src;if(fillDrag.mode===2){const h=s.r1-s.r0+1,w=s.c1-s.c0+1;const r0=Math.max(0,Math.min(state.rows.length-h,r)),c0=Math.max(0,Math.min(state.columns.length-w,c));fillDrag.dest={r0,c0,r1:r0+h-1,c1:c0+w-1};}else fillDrag.dest={r0:Math.min(s.r0,r),r1:Math.max(s.r1,r),c0:Math.min(s.c0,c),c1:Math.max(s.c1,c)};if(fillDrag.mode===0)state.range={r0:fillDrag.dest.r0,c0:fillDrag.dest.c0,r1:fillDrag.dest.r1,c1:fillDrag.dest.c1};paintSelection();});
+document.addEventListener('pointerup',e=>{if(!fillDrag)return;const drag=fillDrag;fillDrag=null;const s=drag.src,d=drag.dest;if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();toast(['Режим выделения','Режим копирования','Режим перемещения'][fillMode]);return;}if(d.r0===s.r0&&d.r1===s.r1&&d.c0===s.c0&&d.c1===s.c1)return;if(drag.mode===0){state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};paintSelection();return;}snapshot();const height=s.r1-s.r0+1,width=s.c1-s.c0+1,matrix=[];for(let r=0;r<height;r++){const row=[];for(let c=0;c<width;c++)row.push(get(s.r0+r,s.c0+c));matrix.push(row);}if(drag.mode===1){for(let r=d.r0;r<=d.r1;r++)for(let c=d.c0;c<=d.c1;c++){if(r>=s.r0&&r<=s.r1&&c>=s.c0&&c<=s.c1)continue;const sr=(r-s.r0+height)%height,sc=(c-s.c0+width)%width;let v=matrix[sr][sc];if(typeof v==='string'&&v.startsWith('='))v=translatedFormula(v,r-(s.r0+sr),c-(s.c0+sc));set(r,c,v);}}else{for(let r=s.r0;r<=s.r1;r++)for(let c=s.c0;c<=s.c1;c++){if(r<d.r0||r>d.r1||c<d.c0||c>d.c1)set(r,c,'');}for(let r=0;r<height;r++)for(let c=0;c<width;c++)set(d.r0+r,d.c0+c,matrix[r][c]);}state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};render();save();toast(drag.mode===1?'Ячейки скопированы.':'Диапазон перемещён.');});
+
+"""
+_h = _h[:_start] + _new_handlers + _h[_end+3:]
+
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 56', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.15'", _gs)
+if 'versionCode 56' not in _gs or "versionName '2.1.15'" not in _gs:
+    raise SystemExit('2.1.15: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.15: three-state selection/copy/move marker')
+
