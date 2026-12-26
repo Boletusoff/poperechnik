@@ -330,3 +330,60 @@ g=re.sub(r"versionName\s+'[^']+'","versionName '1.7.13'",g)
 if 'versionCode 31' not in g or "versionName '1.7.13'" not in g: raise SystemExit('1.7.13: Gradle version update failed')
 gpath.write_text(g,encoding='utf-8')
 print('Prepared Poperechnik 1.7.13 with in-app numeric keypad')
+
+
+# Version 1.7.14: lift the in-app keypad above Android navigation and include station/picket fields.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+
+old_selector = 'input[data-row]:not([data-key="pk"])'
+if html.count(old_selector) != 1:
+    raise SystemExit('1.7.14: expected numeric selector excluding station fields exactly once')
+html = html.replace(old_selector, 'input[data-row]')
+
+# Preserve the station separator "+" only in picket/station cells, while keeping all other numeric fields strict.
+old_clean = "const cleanNumericText=raw=>{let out='',decimal=false;for(const ch of String(raw??'')){if(ch>='0'&&ch<='9'){out+=ch;continue;}if((ch===','||ch==='.')&&!decimal){out+=ch;decimal=true;continue;}if(ch==='-'&&out===''){out='-';}}return out;};"
+new_clean = "const cleanNumericText=(raw,station=false)=>{let out='',decimal=false,plus=false;for(const ch of String(raw??'')){if(ch>='0'&&ch<='9'){out+=ch;continue;}if(station&&ch==='+'&&!plus&&out.length>0){out+=ch;plus=true;continue;}if((ch===','||ch==='.')&&!decimal){out+=ch;decimal=true;continue;}if(!station&&ch==='-'&&out===''){out='-';}}return out;};"
+if html.count(old_clean) != 1:
+    raise SystemExit('1.7.14: numeric sanitizer definition not found exactly once')
+html = html.replace(old_clean, new_clean)
+old_listener = "document.addEventListener('input',e=>{const el=e.target;if(!el.matches(numericSelector))return;const before=el.value,pos=el.selectionStart??before.length,clean=cleanNumericText(before);if(clean!==before){const caret=cleanNumericText(before.slice(0,pos)).length;el.value=clean;try{el.setSelectionRange(caret,caret);}catch{}}},true);"
+new_listener = "document.addEventListener('input',e=>{const el=e.target;if(!el.matches(numericSelector))return;const station=el.dataset.key==='pk',before=el.value,pos=el.selectionStart??before.length,clean=cleanNumericText(before,station);if(clean!==before){const caret=cleanNumericText(before.slice(0,pos),station).length;el.value=clean;try{el.setSelectionRange(caret,caret);}catch{}}},true);"
+if html.count(old_listener) != 1:
+    raise SystemExit('1.7.14: numeric input sanitizer listener not found exactly once')
+html = html.replace(old_listener, new_listener)
+
+# Move the keypad clear of Android's bottom navigation/gesture area.
+old_css = '#popNumericKeyboard{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5000;'
+new_css = '#popNumericKeyboard{display:none;position:fixed;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));z-index:5000;'
+if html.count(old_css) != 1:
+    raise SystemExit('1.7.14: keypad positioning rule not found exactly once')
+html = html.replace(old_css, new_css)
+html = html.replace('body.pop-keyboard-open{padding-bottom:260px!important}', 'body.pop-keyboard-open{padding-bottom:310px!important}')
+
+# Reuse the sign key: it shows "+" for station fields and "−" for all other numeric fields.
+old_button = '<button type="button" data-key="minus">−</button>'
+new_button = '<button type="button" data-role="sign" data-key="minus">−</button>'
+if html.count(old_button) != 1:
+    raise SystemExit('1.7.14: keypad sign key not found exactly once')
+html = html.replace(old_button, new_button)
+
+old_show = "const popShowNumericKeyboard=el=>{popActiveNumeric=el;popNumericKeyboard.classList.add('open');document.body.classList.add('pop-keyboard-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);};"
+new_show = "const popShowNumericKeyboard=el=>{popActiveNumeric=el;const sign=popNumericKeyboard.querySelector('[data-role=\"sign\"]');const station=!!(el.matches&&el.matches('input[data-row][data-key=\"pk\"]'));sign.dataset.key=station?'plus':'minus';sign.textContent=station?'+':'−';popNumericKeyboard.classList.add('open');document.body.classList.add('pop-keyboard-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);};"
+if html.count(old_show) != 1:
+    raise SystemExit('1.7.14: keypad focus handler not found exactly once')
+html = html.replace(old_show, new_show)
+
+# Ensure the station column is included in the keypad's Next sequence and the plus key is inserted literally.
+if 'const popInsert=' not in html or "if(key==='minus')" not in html:
+    raise SystemExit('1.7.14: keypad insertion logic missing')
+html_path.write_text(html, encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 32', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.14'", g)
+if 'versionCode 32' not in g or "versionName '1.7.14'" not in g:
+    raise SystemExit('1.7.14 Gradle metadata update failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.14: keypad raised above navigation bar and enabled for station fields with + separator')
