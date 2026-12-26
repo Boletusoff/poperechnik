@@ -112,7 +112,7 @@ print('Prepared Poperechnik 1.7.10: decimal keypad, strict numeric input, and ±
 html_path = root / 'app/src/main/assets/www/index.html'
 html = html_path.read_text(encoding='utf-8')
 html = html.replace('<button id="numericSignToggle" type="button" aria-label="Поставить или убрать минус" title="Поставить или убрать минус">±</button>\n', '')
-html = re.sub(r'\\n#numericSignToggle\\{[^\\n]*', '', html)
+html = re.sub(r'#numericSignToggle\\{[^}]*\\}#numericSignToggle\\.show\\{[^}]*\\}', '', html)
 start = html.find("const signButton=$('numericSignToggle');")
 if start >= 0:
     end_marker = "signButton.addEventListener('click',()=>{const el=activeNumericInput;if(!el)return;el.value=el.value.startsWith('-')?el.value.slice(1):'-'+el.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();});"
