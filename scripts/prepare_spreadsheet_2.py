@@ -223,7 +223,7 @@ _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
 _gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 44', _gs)
 _gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.3'", _gs)
-if 'versionCode 43' not in _gs or "versionName '2.1.2'" not in _gs:
-    raise SystemExit('2.1.2: Gradle version update failed')
+if 'versionCode 44' not in _gs or "versionName '2.1.3'" not in _gs:
+    raise SystemExit('2.1.3: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.2 vertical top-right long-press menu')
