@@ -250,7 +250,7 @@ if _old_range_pick not in _h:
     raise SystemExit('2.1.4: range selection completion handler not found')
 _h = _h.replace(_old_range_pick, _new_range_pick, 1)
 _old_station = "const pk=get(r,0);$('profileStation').textContent=pk||'Строка '+(r+1);"
-_new_station = "const pk=String(get(r,0)??'').trim();$('profileTitle').textContent=pk?'Поперечник ПК '+pk.replace(/^ПК\\\\s*/i,''):'Поперечник —';"
+_new_station = "const pk=String(get(r,0)??'').trim();$('profileTitle').textContent=pk?'Поперечник ПК '+pk.replace(/^ПК\\s*/i,''):'Поперечник —';"
 if _old_station not in _h:
     raise SystemExit('2.1.4: profile station label code not found')
 _h = _h.replace(_old_station, _new_station, 1)
