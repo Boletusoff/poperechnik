@@ -8,6 +8,5 @@ for required in ['id="grid"','function interpolateRange()','function updateProfi
 target=root/'app/src/main/assets/www/index.html'; target.write_text(html,encoding='utf-8')
 gradle=root/'app/build.gradle'; g=gradle.read_text(encoding='utf-8')
 g=re.sub(r'versionCode\s+\d+','versionCode 39',g); g=re.sub(r"versionName\s+'[^']+'","versionName '2.0.0'",g)
-g=re.sub(r'versionCode\s+\d+','versionCode 39',g); g=re.sub(r"versionName\s+'[^']+'","versionName '2.0.0'",g)
 gradle.write_text(g,encoding='utf-8')
 print('Prepared Poperechnik 2.0.0 unified spreadsheet UI')
