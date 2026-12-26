@@ -352,8 +352,8 @@ if _click_marker not in _h:
 _h = _h.replace(_click_marker,
     "let suppressNextCellClick=false;\n$('gridBody').addEventListener('pointermove',e=>{if(!dragging)return;if(Math.hypot(e.clientX-pointerStartX,e.clientY-pointerStartY)>10){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;suppressNextCellClick=true;setTimeout(()=>{suppressNextCellClick=false;},500);if($('keyboard').classList.contains('open')){hideKeyboard();const focused=document.activeElement;if(focused&&focused.matches&&focused.matches('input[data-r]'))focused.blur();}}},{passive:true});\n" + _click_marker, 1)
 _click_new = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}"
-if _click_new not in _h:
-    raise SystemExit('2.1.8: failed to add swipe-click suppression')
+if _h.count(_click_marker) != 1:
+    raise SystemExit('2.1.8: expected one cell click handler')
 _h = _h.replace(_click_marker, _click_new, 1)
 
 _hpath.write_text(_h, encoding='utf-8')
