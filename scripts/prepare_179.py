@@ -624,3 +624,35 @@ if 'versionCode 37' not in g or "versionName '1.7.19'" not in g:
     raise SystemExit('1.7.19 Gradle metadata update failed')
 gpath.write_text(g,encoding='utf-8')
 print('Prepared Poperechnik 1.7.19: top L, lowercase h1/h2, bottom I1, diagonal I2, total I=I1+I2 and total area S below drawing')
+
+
+# Version 1.7.20: I1 and I2 are the two horizontal bottom segments; O is the slope.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+
+old_i1 = "if(v.I1>0)dims+=seg(p4,p2,'I₁ = ' + fmt(v.I1) + ' м','#a32929',1.55);"
+new_i1 = "if(v.I1>0)dims+=seg(p4,p2,'I₁ = ' + fmt(v.I1) + ' м','#a32929',-1.55);"
+old_i2 = "if(valid&&v.I2>0)dims+=seg(p1,p3,'I₂ = ' + fmt(v.I2) + ' м','#a32929',1.35);"
+new_i2 = "if(v.I2>0)dims+=seg(p2,p3,'I₂ = ' + fmt(v.I2) + ' м','#a32929',-1.55);"
+old_o = "if(v.I1>0)dims+=seg(p4,p2,'I₁ = ' + fmt(v.I1) + ' м','#a32929',1.55);"
+new_o = "if(valid&&v.O>0)dims+=seg(p1,p3,'O = ' + fmt(v.O) + ' м','#a32929',1.35);"
+for old,new,label in [(old_i1,new_i1,'I1 label placement'),(old_i2,new_i2,'I2 bottom triangle label'),(old_o,new_o,'slope O label')]:
+    if html.count(old)!=1:
+        raise SystemExit('1.7.20: '+label+' source not found exactly once')
+    html=html.replace(old,new)
+
+old_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2,I1=b,I2=O,I=I1+I2;"
+new_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2,I1=b,I2=X,I=I1+I2;"
+if html.count(old_calc)!=1:
+    raise SystemExit('1.7.20: horizontal segment length calculation not found')
+html=html.replace(old_calc,new_calc)
+html_path.write_text(html,encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 38', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.20'", g)
+if 'versionCode 38' not in g or "versionName '1.7.20'" not in g:
+    raise SystemExit('1.7.20 Gradle metadata update failed')
+gpath.write_text(g,encoding='utf-8')
+print('Prepared Poperechnik 1.7.20: I1 and I2 label horizontal lower segments below their lines; slope remains O; I=I1+I2')
