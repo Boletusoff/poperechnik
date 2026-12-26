@@ -34,7 +34,7 @@ jobs:
           echo "Project root: $PROJECT_DIR"
           grep -nE "versionCode|versionName|applicationId" "$PROJECT_DIR/app/build.gradle" || true
 
-      - name: Prepare version 1.7.12
+      - name: Prepare Android project
         run: python3 scripts/prepare_179.py "${{ steps.project.outputs.dir }}"
 
       - name: Read prepared version number
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -nE "s/.*versionName ['\\\"]([^'\\\"]+)['\\\"].*/\\1/p" "${{ steps.project.outputs.dir }}/app/build.gradle" | tail -n 1)"
+          VERSION="$(grep -E "versionName" "${{ steps.project.outputs.dir }}/app/build.gradle" | tail -n 1 | tr -cd "0-9.")"
           test -n "$VERSION" || { echo "versionName was not found in app/build.gradle" >&2; exit 1; }
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -96,7 +96,7 @@ jobs:
           gradle --no-daemon assembleRelease
 
 
-      - name: Save version 1.7.12 in main repository tree
+      - name: Save version in main repository tree
         if: github.ref == 'refs/heads/main'
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
@@ -110,7 +110,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add versions/1.7.12
+          git add "versions/$VERSION"
           if ! git diff --cached --quiet; then
             git commit -m "Archive Poperechnik $VERSION in main tree"
             git fetch origin main
