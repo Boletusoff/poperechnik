@@ -178,4 +178,11 @@ print('Prepared Poperechnik 2.0.2 unified spreadsheet UI')
 import gzip as _gzip, base64 as _base64
 _patch = _base64.b64decode((repo / 'scripts/patch_spreadsheet_210.py.gz.b64').read_text(encoding='ascii').strip())
 exec(compile(_gzip.decompress(_patch).decode('utf-8'), 'patch_spreadsheet_210.py', 'exec'))
+# Correct fill-series direction for dragging a single source cell horizontally or vertically.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_h = _h.replace("if(mode==='series'&&width===1)", "if(mode==='series'&&(d.r1>s.r1||d.r0<s.r0)&&width===1)")
+_h = _h.replace("else if(mode==='series'&&height===1)", "else if(mode==='series'&&(d.c1>s.c1||d.c0<s.c0)&&height===1)")
+_hpath.write_text(_h, encoding='utf-8')
+
 
