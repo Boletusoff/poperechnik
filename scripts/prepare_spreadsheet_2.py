@@ -772,7 +772,18 @@ _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
 _gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 61', _gs)
 _gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.20'", _gs)
-if 'versionCode 62' not in _gs or "versionName '2.1.21'" not in _gs:
+if 'versionCode 61' not in _gs or "versionName '2.1.20'" not in _gs:
     raise SystemExit('2.1.20: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.20: blue source and orange destination range indicators')
+
+
+# 2.1.21: correct version after applying the 2.1.20 base patch.
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 62', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.21'", _gs)
+if 'versionCode 62' not in _gs or "versionName '2.1.21'" not in _gs:
+    raise SystemExit('2.1.21: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.21: drag preview and range context-menu fixes')
