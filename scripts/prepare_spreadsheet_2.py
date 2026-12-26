@@ -227,3 +227,5 @@ if 'versionCode 44' not in _gs or "versionName '2.1.3'" not in _gs:
     raise SystemExit('2.1.3: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.2 vertical top-right long-press menu')
+
+# 2.1.3: keep Gradle version validation aligned with the prepared release.
