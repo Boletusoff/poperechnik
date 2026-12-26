@@ -691,7 +691,7 @@ _h = _hpath.read_text(encoding='utf-8')
 _range_menu_js = r"""
 // Intercept interaction inside an existing multi-cell selection before cell handlers
 // can replace it with a single-cell selection. Long press opens the range menu.
-let rangeMenuPress=false,rangeMenuTimer=null,rangeMenuX=0,rangeMenuY=0,rangeMenuSuppressClick=false;
+let rangeMenuPress=false,rangeMenuTimer=null,rangeMenuX=0,rangeMenuY=0,rangeMenuSuppressClick=false,rangeMenuOpened=false;
 const rangeMenuGrid=$('gridBody');
 function rangeMenuCell(e){
   const cell=e.target.closest('input[data-r][data-c]');if(!cell)return null;
@@ -702,29 +702,32 @@ function rangeMenuCell(e){
 rangeMenuGrid.addEventListener('pointerdown',e=>{
   if(!rangeMenuCell(e))return;
   e.preventDefault();e.stopImmediatePropagation();
-  rangeMenuPress=true;rangeMenuSuppressClick=true;rangeMenuX=e.clientX;rangeMenuY=e.clientY;
+  rangeMenuPress=true;rangeMenuOpened=false;rangeMenuSuppressClick=true;rangeMenuX=e.clientX;rangeMenuY=e.clientY;
   clearTimeout(rangeMenuTimer);
-  rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;hideKeyboard();openMenu();},560);
+  rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;rangeMenuOpened=true;hideKeyboard();openMenu();},560);
 },true);
 rangeMenuGrid.addEventListener('pointermove',e=>{
   if(rangeMenuPress&&Math.hypot(e.clientX-rangeMenuX,e.clientY-rangeMenuY)>12){
-    clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;
+    clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuSuppressClick=false;
   }
 },true);
 rangeMenuGrid.addEventListener('pointerup',()=>{
-  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;
+  const shouldOpen=rangeMenuPress&&!rangeMenuOpened;
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;
+  if(shouldOpen){rangeMenuOpened=true;hideKeyboard();openMenu();}
+  rangeMenuPress=false;
 },true);
 rangeMenuGrid.addEventListener('pointercancel',()=>{
-  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuSuppressClick=false;
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuSuppressClick=false;rangeMenuOpened=false;
 },true);
 rangeMenuGrid.addEventListener('click',e=>{
   if(!rangeMenuSuppressClick)return;
   e.preventDefault();e.stopImmediatePropagation();rangeMenuSuppressClick=false;
 },true);
 """
-if _h.count('</script>') != 1:
-    raise SystemExit('2.1.19: expected one closing script tag')
-_h = _h.replace('</script>', _range_menu_js + '\n</script>', 1)
+if _h.count('})();') != 1:
+    raise SystemExit('2.1.19: expected one application IIFE closing point')
+_h = _h.replace('})();', _range_menu_js + '\n})();', 1)
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
@@ -764,9 +767,9 @@ paintSelection = function(){
   });
 };
 """
-if _h.count('</script>') != 1:
-    raise SystemExit('2.1.20: expected one script closing tag')
-_h = _h.replace('</script>', _drag_preview_js + '\n</script>', 1)
+if _h.count('})();') != 1:
+    raise SystemExit('2.1.20: expected one application IIFE closing point')
+_h = _h.replace('})();', _drag_preview_js + '\n})();', 1)
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
@@ -786,4 +789,15 @@ _gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.21'", _gs)
 if 'versionCode 62' not in _gs or "versionName '2.1.21'" not in _gs:
     raise SystemExit('2.1.21: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
+# Build-time guard: interaction patches must run inside the application IIFE,
+# where table state and helper functions (rangeBounds, openMenu, fillDrag) are scoped.
+_final_html = _hpath.read_text(encoding='utf-8')
+_iife_end = _final_html.find('})();')
+if _iife_end < 0 or _final_html.count('})();') != 1:
+    raise SystemExit('2.1.21: application IIFE boundary is missing or ambiguous')
+for _needle in ("let rangeMenuPress=", "const __paintSelectionWithDragPreview = paintSelection;"):
+    if _final_html.find(_needle) < 0 or _final_html.find(_needle) > _iife_end:
+        raise SystemExit('2.1.21: interaction patch was emitted outside application scope: ' + _needle)
+if _final_html.find("rangeMenuGrid.addEventListener('pointerdown'") > _iife_end:
+    raise SystemExit('2.1.21: range menu handler is outside application scope')
 print('Prepared Poperechnik 2.1.21: drag preview and range context-menu fixes')
