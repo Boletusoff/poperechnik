@@ -103,6 +103,8 @@ jobs:
           git add versions/1.7.12
           if ! git diff --cached --quiet; then
             git commit -m "Archive Poperechnik 1.7.12 in main tree"
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
           fi
 
