@@ -525,3 +525,38 @@ if 'versionCode 54' not in _gs or "versionName '2.1.13'" not in _gs:
     raise SystemExit('2.1.13: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.13: close context menu when another cell is tapped and reopen custom keypad')
+
+
+# 2.1.14: make cell tap and long-press mutually exclusive on Android WebView.
+# The native WebView contextmenu event was opening the app menu independently
+# of the deliberate 850ms long-press timer. Suppress the native event; only the
+# app timer may open the context menu. Reset stale longPressFired on every new tap.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_context = "$('gridBody').addEventListener('contextmenu',e=>{const inp=e.target.closest('input[data-r]');if(inp){e.preventDefault();e.stopPropagation();clearTimeout(longPressTimer);longPressTimer=null;longPressFired=true;dragging=false;hideKeyboard();inp.blur();openMenu();}});"
+_new_context = "$('gridBody').addEventListener('contextmenu',e=>{if(e.target.closest('input[data-r]')){e.preventDefault();e.stopPropagation();}});"
+if _h.count(_old_context) != 1:
+    raise SystemExit('2.1.14: native contextmenu handler not found uniquely')
+_h = _h.replace(_old_context, _new_context, 1)
+
+_old_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;const cell=e.target.closest('input[data-r]');if(cell&&!rangeSelectMode&&!rangeSelectionJustCompleted){if($('contextMenu').classList.contains('open'))closeMenu();activeInput=cell;if(document.activeElement!==cell){try{cell.focus({preventScroll:true});}catch(_){cell.focus();}}showKeyboard(cell);}},{passive:true});"
+_new_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;longPressFired=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;const cell=e.target.closest('input[data-r]');if(cell&&!rangeSelectMode&&!rangeSelectionJustCompleted){if($('contextMenu').classList.contains('open'))closeMenu();activeInput=cell;if(document.activeElement!==cell){try{cell.focus({preventScroll:true});}catch(_){cell.focus();}}showKeyboard(cell);}},{passive:true});"
+if _h.count(_old_touch) != 1:
+    raise SystemExit('2.1.14: cell touchstart handler not found uniquely')
+_h = _h.replace(_old_touch, _new_touch, 1)
+
+_old_reset = "$('gridBody').addEventListener('pointerdown',e=>{if(e.target.closest('input[data-r]'))suppressNextCellClick=false;},{capture:true,passive:true});"
+_new_reset = "$('gridBody').addEventListener('pointerdown',e=>{if(e.target.closest('input[data-r]')){suppressNextCellClick=false;longPressFired=false;}},{capture:true,passive:true});"
+if _h.count(_old_reset) != 1:
+    raise SystemExit('2.1.14: pointerdown reset handler not found uniquely')
+_h = _h.replace(_old_reset, _new_reset, 1)
+
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 55', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.14'", _gs)
+if 'versionCode 55' not in _gs or "versionName '2.1.14'" not in _gs:
+    raise SystemExit('2.1.14: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.14: only deliberate long press opens context menu; next cell tap restores keypad')
