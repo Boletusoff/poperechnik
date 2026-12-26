@@ -784,10 +784,10 @@ print('Prepared Poperechnik 2.1.20: blue source and orange destination range ind
 # 2.1.21: correct version after applying the 2.1.20 base patch.
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
-_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 62', _gs)
-_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.21'", _gs)
-if 'versionCode 62' not in _gs or "versionName '2.1.21'" not in _gs:
-    raise SystemExit('2.1.21: Gradle version update failed')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 63', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.22'", _gs)
+if 'versionCode 63' not in _gs or "versionName '2.1.22'" not in _gs:
+    raise SystemExit('2.1.22: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 # Build-time guard: interaction patches must run inside the application IIFE,
 # where table state and helper functions (rangeBounds, openMenu, fillDrag) are scoped.
@@ -800,4 +800,4 @@ for _needle in ("let rangeMenuPress=", "const __paintSelectionWithDragPreview = 
         raise SystemExit('2.1.21: interaction patch was emitted outside application scope: ' + _needle)
 if _final_html.find("rangeMenuGrid.addEventListener('pointerdown'") > _iife_end:
     raise SystemExit('2.1.21: range menu handler is outside application scope')
-print('Prepared Poperechnik 2.1.21: drag preview and range context-menu fixes')
+print('Prepared Poperechnik 2.1.22: verified in-scope range menu and drag preview')
