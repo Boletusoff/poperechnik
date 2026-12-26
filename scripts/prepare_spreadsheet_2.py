@@ -494,3 +494,34 @@ if 'versionCode 53' not in _gs or "versionName '2.1.12'" not in _gs:
     raise SystemExit('2.1.12: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.12: register AndroidInput bridge and suppress system IME')
+
+
+# 2.1.13: tapping a different cell dismisses the context menu and returns to cell editing.
+# The menu is intentionally outside gridBody, so the document click handler ignores
+# cell taps while it is open. Handle this on the existing touchstart path before
+# restoring focus and showing the custom keypad.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;const cell=e.target.closest('input[data-r]');if(cell&&!rangeSelectMode&&!rangeSelectionJustCompleted){activeInput=cell;if(document.activeElement!==cell){try{cell.focus({preventScroll:true});}catch(_){cell.focus();}}showKeyboard(cell);}},{passive:true});"
+_new_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;const cell=e.target.closest('input[data-r]');if(cell&&!rangeSelectMode&&!rangeSelectionJustCompleted){if($('contextMenu').classList.contains('open'))closeMenu();activeInput=cell;if(document.activeElement!==cell){try{cell.focus({preventScroll:true});}catch(_){cell.focus();}}showKeyboard(cell);}},{passive:true});"
+if _h.count(_old_touch) != 1:
+    raise SystemExit('2.1.13: cell touchstart handler not found uniquely')
+_h = _h.replace(_old_touch, _new_touch, 1)
+
+# Also cover non-touch pointer/click activation and prevent the menu from lingering
+# if a cell click is delivered without a preceding touchstart.
+_old_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;if(document.activeElement!==el){try{el.focus({preventScroll:true});}catch(_){el.focus();}}showKeyboard(el);});"
+_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;if($('contextMenu').classList.contains('open'))closeMenu();activeInput=el;if(document.activeElement!==el){try{el.focus({preventScroll:true});}catch(_){el.focus();}}showKeyboard(el);});"
+if _h.count(_old_click) != 1:
+    raise SystemExit('2.1.13: cell click handler not found uniquely')
+_h = _h.replace(_old_click, _new_click, 1)
+_hpath.write_text(_h, encoding='utf-8')
+
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 54', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.13'", _gs)
+if 'versionCode 54' not in _gs or "versionName '2.1.13'" not in _gs:
+    raise SystemExit('2.1.13: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.13: close context menu when another cell is tapped and reopen custom keypad')
