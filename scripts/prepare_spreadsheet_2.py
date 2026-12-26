@@ -118,9 +118,8 @@ sub("else if(key==='done'){el.blur();hideKeyboard();return;}",
 
 sub("$('renameColumn').onclick=renameColumn;", "", 'remove obsolete rename button binding')
 sub("$('deleteRow').onclick=deleteRows;", "", 'remove obsolete delete row button binding')
-sub("$('deleteColumn').onclick=()=>{if(state.active.c===0){toast('Первый столбец с пикетажом удалить нельзя.');return;}if(state.columns.length<=2){toast('В таблице должен остаться хотя бы один числовой столбец.');return;}showModal(\`<h3>Удалить столбец?</h3><p>\${esc(state.columns[state.active.c].name)}</p><div class=\"modal-actions\"><button class=\"tool\" data-cancel>Отмена</button><button class=\"tool primary\" id=\"confirmDeleteCol\">Удалить</button></div>\`);$('confirmDeleteCol').onclick=()=>{snapshot();const id=state.columns[state.active.c].id;state.columns.splice(state.active.c,1);state.rows.forEach(x=>delete x[id]);state.active.c=Math.max(1,state.active.c-1);state.range={r0:state.active.r,c0:state.active.c,r1:state.active.r,c1:state.active.c};render();save();closeModal();};};",
-    "function deleteColumnSelected(){if(state.active.c===0){toast('Первый столбец с пикетажом удалить нельзя.');return;}if(state.columns.length<=2){toast('В таблице должен остаться хотя бы один числовой столбец.');return;}showModal(\`<h3>Удалить столбец?</h3><p>\${esc(state.columns[state.active.c].name)}</p><div class=\"modal-actions\"><button class=\"tool\" data-cancel>Отмена</button><button class=\"tool primary\" id=\"confirmDeleteCol\">Удалить</button></div>\`);$('confirmDeleteCol').onclick=()=>{snapshot();const id=state.columns[state.active.c].id;state.columns.splice(state.active.c,1);state.rows.forEach(x=>delete x[id]);state.active.c=Math.max(1,state.active.c-1);state.range={r0:state.active.r,c0:state.active.c,r1:state.active.r,c1:state.active.c};render();save();closeModal();};}",
-    'move delete column action into context menu')
+sub("$('deleteColumn').onclick=()=>{", "function deleteColumnSelected(){", 'move delete column handler into context menu')
+sub("render();save();closeModal();};};", "render();save();closeModal();};}", 'close extracted delete column handler')
 sub('<button data-action="rename">Имя столбца</button>',
     '<button data-action="rename">Имя столбца</button><button data-action="deleteCol" class="danger">Удалить столбец</button>',
     'add delete column to context menu')
