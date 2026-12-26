@@ -59,8 +59,8 @@ sub(".grid{border-collapse:separate;border-spacing:0;min-width:max-content;width
 sub(".keyboard.open{display:grid}.keyboard button{height:48px",
     ".keyboard.open{display:grid}.keyboard button.kb-hide{grid-column:1/-1;height:30px;font-size:13px;background:#d5dde1}.keyboard button{height:48px",
     'keyboard hide control styling')
-sub('<div class="keyboard" id="keyboard" role="group" aria-label="Цифровая клавиатура Поперечника">\\n<button data-key="1">',
-    '<div class="keyboard" id="keyboard" role="group" aria-label="Цифровая клавиатура Поперечника">\\n<button class="kb-hide" data-key="hide">Скрыть клавиатуру ↓</button><button data-key="1">',
+sub('<button data-key="1">',
+    '<button class="kb-hide" data-key="hide">Скрыть клавиатуру ↓</button><button data-key="1">',
     'keyboard hide control')
 sub("const el=activeInput,key=btn.dataset.key;let a=el.selectionStart??el.value.length",
     "const el=activeInput,key=btn.dataset.key;if(key==='hide'){hideKeyboard();return;}let a=el.selectionStart??el.value.length",
