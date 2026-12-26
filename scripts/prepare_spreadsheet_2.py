@@ -22,7 +22,7 @@ sub("}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else
     'picketage plus key')
 
 # Make the entire sheet move horizontally as one surface; no frozen row-number or ПК columns.
-sub(".grid th:first-child{min-width:42px;width:42px;left:0;z-index:8;text-align:center;padding:6px}.grid td:first-child{position:sticky;left:0;z-index:3;min-width:42px;width:42px;background:#f5f8fa;text-align:center;color:#71838d;font-size:12px}.grid th:nth-child(2),.grid td:nth-child(2){position:sticky;left:42px;z-index:5;min-width:126px}.grid th:nth-child(2){z-index:9;background:#edf3f6}.grid td:nth-child(2){background:#fbfdfe}",
+sub(".grid th:first-child{min-width:42px;width:42px;left:0;z-index:8}.grid td:first-child{position:sticky;left:0;z-index:3;min-width:42px;width:42px;background:#f5f8fa;text-align:center;color:#71838d;font-size:12px}.grid th:nth-child(2),.grid td:nth-child(2){position:sticky;left:42px;z-index:5;min-width:126px}.grid th:nth-child(2){z-index:9;background:#edf3f6}.grid td:nth-child(2){background:#fbfdfe}",
     ".grid th:first-child{min-width:42px;width:42px;text-align:center;padding:6px}.grid td:first-child{min-width:42px;width:42px;background:#f5f8fa;text-align:center;color:#71838d;font-size:12px}.grid th:nth-child(2),.grid td:nth-child(2){min-width:126px}",
     'remove frozen columns')
 
