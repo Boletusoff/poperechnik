@@ -387,3 +387,55 @@ if 'versionCode 32' not in g or "versionName '1.7.14'" not in g:
     raise SystemExit('1.7.14 Gradle metadata update failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.14: keypad raised above navigation bar and enabled for station fields with + separator')
+
+
+# Version 1.7.15: lift the keypad further and make it the only input method for every input cell.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+
+# All app inputs are numeric values or picket notation. Capture every one, including cells
+# that may be rendered with a slightly different attribute combination.
+import re as _re
+html, selector_count = _re.subn(r"const numericSelector='[^']+';", "const numericSelector='input';", html)
+if selector_count != 1:
+    raise SystemExit(f'1.7.15: expected one numericSelector, found {selector_count}')
+
+# Explicitly disable the system IME even when Samsung opens an input through its selection handle.
+marker = "const popNumericKeyboard=document.getElementById('popNumericKeyboard');"
+if html.count(marker) != 1:
+    raise SystemExit('1.7.15: keypad initialization marker missing')
+guard = r"""
+document.addEventListener('focusin',e=>{
+ const el=e.target;
+ if(el instanceof HTMLInputElement){
+  el.setAttribute('inputmode','none');
+  if(window.AndroidInput)AndroidInput.setNumericFocused(true);
+ }
+},true);
+document.addEventListener('focusout',e=>{
+ if(e.target instanceof HTMLInputElement){
+  setTimeout(()=>{
+   if(!(document.activeElement instanceof HTMLInputElement)&&window.AndroidInput)AndroidInput.setNumericFocused(false);
+  },80);
+ }
+},true);
+"""
+html = html.replace(marker, guard + '\n' + marker)
+
+# Raise the entire keypad another 16 CSS pixels above the Android system navigation area.
+old_css = 'bottom:calc(34px + env(safe-area-inset-bottom));'
+if html.count(old_css) != 1:
+    raise SystemExit('1.7.15: expected current keypad bottom offset not found')
+html = html.replace(old_css, 'bottom:calc(50px + env(safe-area-inset-bottom));')
+html = html.replace('body.pop-keyboard-open{padding-bottom:310px!important}', 'body.pop-keyboard-open{padding-bottom:326px!important}')
+
+html_path.write_text(html, encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 33', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.15'", g)
+if 'versionCode 33' not in g or "versionName '1.7.15'" not in g:
+    raise SystemExit('1.7.15 Gradle metadata update failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.15: keypad raised further; native IME disabled for every input field')
