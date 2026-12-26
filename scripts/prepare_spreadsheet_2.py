@@ -612,3 +612,32 @@ if 'versionCode 56' not in _gs or "versionName '2.1.15'" not in _gs:
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.15: three-state selection/copy/move marker')
 
+
+
+# 2.1.16: show the selected row's cross-section in a full-screen preview.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_preview_css = """
+.profile-preview{position:fixed;inset:0;z-index:120;background:rgba(7,18,27,.88);display:none;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);}.profile-preview.open{display:flex}.profile-preview-panel{width:100%;height:100%;max-width:900px;background:#fff;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 50px #0007}.profile-preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid #d9e2e8;flex-shrink:0}.profile-preview-head h2{font-size:18px;margin:0;color:#172b3a}.profile-preview-close{width:42px;height:42px;border:0;border-radius:50%;background:#edf2f5;color:#172b3a;font-size:30px;line-height:1;flex-shrink:0}.profile-preview-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:auto;padding:10px}.profile-preview-body svg{display:block;width:100%;height:auto;max-height:calc(100vh - 145px);background:#fbfdfe;border:1px solid #d9e2e8;border-radius:10px}.profile-preview-summary{padding:12px;text-align:center;font-weight:700;color:#147d58;font-size:16px;flex-shrink:0}@media(orientation:landscape){.profile-preview-body svg{max-height:calc(100vh - 115px)}}
+"""
+if _h.count('</style>') != 1: raise SystemExit('2.1.16: style end not unique')
+_h = _h.replace('</style>', _preview_css + '</style>', 1)
+_preview_html = """<div class="profile-preview" id="profilePreview" role="dialog" aria-modal="true" aria-label="Просмотр поперечника"><div class="profile-preview-panel"><div class="profile-preview-head"><h2 id="profilePreviewTitle">Поперечник</h2><button class="profile-preview-close" id="profilePreviewClose" type="button" aria-label="Закрыть">×</button></div><div class="profile-preview-body"><svg id="profilePreviewSvg" viewBox="0 0 720 300" role="img" aria-label="Просмотр поперечного профиля"></svg><div class="profile-preview-summary" id="profilePreviewArea">S = — м²</div></div></div></div>"""
+if _h.count('<div class="toast" id="toast">') != 1: raise SystemExit('2.1.16: toast insertion point not unique')
+_h = _h.replace('<div class="toast" id="toast">', _preview_html + '<div class="toast" id="toast">', 1)
+_old_action = "if(action==='profile'){$('profileCard').classList.remove('hidden');$('profileCard').scrollIntoView({behavior:'smooth',block:'nearest'});return;}"
+_new_action = "if(action==='profile'){openProfilePreview();return;}"
+if _h.count(_old_action) != 1: raise SystemExit('2.1.16: profile menu action not found uniquely')
+_h = _h.replace(_old_action, _new_action, 1)
+_js_anchor = "$('contextMenu').addEventListener('click',async e=>{"
+_preview_js = """function openProfilePreview(){updateProfile();$('profilePreviewTitle').textContent=$('profileTitle').textContent;$('profilePreviewSvg').innerHTML=$('profile').innerHTML;$('profilePreviewSvg').setAttribute('viewBox',$('profile').getAttribute('viewBox')||'0 0 720 300');$('profilePreviewArea').textContent=$('profileArea').textContent;$('profilePreview').classList.add('open');hideKeyboard();}function closeProfilePreview(){$('profilePreview').classList.remove('open');} $('profilePreviewClose').addEventListener('click',closeProfilePreview);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profilePreview').classList.contains('open'))closeProfilePreview();});"""
+if _h.count(_js_anchor) != 1: raise SystemExit('2.1.16: JS insertion point not unique')
+_h = _h.replace(_js_anchor, _preview_js + _js_anchor, 1)
+_hpath.write_text(_h,encoding='utf-8')
+_g=root/'app/build.gradle'
+_gs=_g.read_text(encoding='utf-8')
+_gs=re.sub('versionCode[ ]+[0-9]+','versionCode 57',_gs)
+_gs=re.sub("versionName[ ]+'[^']+'","versionName '2.1.16'",_gs)
+if 'versionCode 57' not in _gs or "versionName '2.1.16'" not in _gs: raise SystemExit('2.1.16: Gradle version update failed')
+_g.write_text(_gs,encoding='utf-8')
+print('Prepared Poperechnik 2.1.16: full-screen cross-section preview')
