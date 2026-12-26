@@ -31,6 +31,15 @@ sub("document.addEventListener('pointerup',()=>{clearTimeout(longPressTimer);if(
     "document.addEventListener('pointerup',()=>{clearTimeout(longPressTimer);dragging=false;});",
     'long-press only context menu')
 
+# A finger movement means scrolling, never a long press. pointercancel is common when
+# the browser takes over a touch gesture for native scrolling; clear the timer there too.
+sub("let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false;",
+    "let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false,pointerStartX=0,pointerStartY=0;",
+    'track touch gesture origin')
+sub("$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;longPressFired=false;dragging=true;if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});",
+    "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;pointerStartX=e.clientX;pointerStartY=e.clientY;longPressFired=false;dragging=true;if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});\n$('gridBody').addEventListener('pointermove',e=>{if(!longPressTimer)return;if(Math.hypot(e.clientX-pointerStartX,e.clientY-pointerStartY)>10){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;}});\n$('gridBody').addEventListener('pointercancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});\n$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});",
+    'distinguish scrolling from long press')
+
 # Keep the selected cell and custom keyboard alive across context-menu actions that rerender the grid.
 sub("function openMenu(){const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;$('contextMenu').classList.add('open');}\nfunction closeMenu(){$('contextMenu').classList.remove('open');}",
     "let restoreKeyboardAfterMenu=false;\nfunction openMenu(){restoreKeyboardAfterMenu=$('keyboard').classList.contains('open');const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;$('contextMenu').classList.add('open');}\nfunction closeMenu(){$('contextMenu').classList.remove('open');if(restoreKeyboardAfterMenu){restoreKeyboardAfterMenu=false;setTimeout(()=>{const el=cellInput(state.active.r,state.active.c);if(el){activeInput=el;el.focus();showKeyboard(el);}},0);}}",
