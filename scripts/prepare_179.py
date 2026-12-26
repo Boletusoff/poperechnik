@@ -55,8 +55,8 @@ p.write_text(s, encoding='utf-8')
 
 gpath = root / 'app/build.gradle'
 g = gpath.read_text(encoding='utf-8')
-g = re.sub(r'versionCode\s+\d+', 'versionCode 29', g)
-g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.11'", g)
+g = re.sub(r'versionCode\s+\d+', 'versionCode 27', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.9'", g)
 if "applicationId 'ru.poperechnik.app'" not in g or 'versionCode 27' not in g or "versionName '1.7.9'" not in g:
     raise SystemExit('Gradle metadata validation failed')
 gpath.write_text(g, encoding='utf-8')
