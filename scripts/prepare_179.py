@@ -223,3 +223,110 @@ if 'versionCode 30' not in g or "versionName '1.7.12'" not in g:
     raise SystemExit('Gradle metadata update to 1.7.12 failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.12: native signed decimal keypad and status-bar inset')
+
+
+# 1.7.13: native in-app numeric keypad; suppress system IMEs only for numeric fields.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+html = html.replace('type="number" step="any" inputmode="decimal"', 'type="text" inputmode="none" autocomplete="off" spellcheck="false"')
+html = html.replace('type="number" step="any"', 'type="text" inputmode="none" autocomplete="off" spellcheck="false"')
+if 'type="number"' in html: raise SystemExit('1.7.13: native number input remains')
+
+css = r"""
+#popNumericKeyboard{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5000;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:#e8edf0;border-top:1px solid #cbd4d9;box-shadow:0 -5px 18px #172b3b20;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;touch-action:manipulation}
+#popNumericKeyboard.open{display:grid}
+#popNumericKeyboard button{min-width:0;height:51px;border:0;border-radius:10px;background:#fff;color:#152b39;font:600 23px system-ui,sans-serif;box-shadow:0 1px 2px #142b3b18;touch-action:manipulation}
+#popNumericKeyboard button[data-key="minus"],#popNumericKeyboard button[data-key="decimal"]{background:#dce9e8;color:#176f67}
+#popNumericKeyboard button[data-key="delete"],#popNumericKeyboard button[data-key="clear"]{background:#d5dde1}
+#popNumericKeyboard button[data-key="next"],#popNumericKeyboard button[data-key="done"]{background:#176f67;color:#fff;font-size:17px}
+body.pop-keyboard-open{padding-bottom:260px!important}
+"""
+markup = """
+<div id="popNumericKeyboard" role="group" aria-label="Цифровая клавиатура Поперечника">
+<button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="delete">⌫</button>
+<button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="minus">−</button>
+<button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key="decimal">,</button>
+<button type="button" data-key="clear">Сброс</button><button type="button" data-key="0">0</button><button type="button" data-key="next">Далее</button><button type="button" data-key="done">Готово</button>
+</div>
+"""
+if 'id="popNumericKeyboard"' not in html:
+    if '</style>' not in html or '<script>' not in html: raise SystemExit('1.7.13: HTML insertion point missing')
+    html=html.replace('</style>',css+'\n</style>',1)
+    html=html.replace('<script>',markup+'\n<script>',1)
+
+logic = r"""
+const popNumericKeyboard=document.getElementById('popNumericKeyboard');
+let popActiveNumeric=null;
+const popNumericFields=()=>Array.from(document.querySelectorAll(numericSelector));
+const popShowNumericKeyboard=el=>{popActiveNumeric=el;popNumericKeyboard.classList.add('open');document.body.classList.add('pop-keyboard-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);};
+const popHideNumericKeyboard=()=>{popNumericKeyboard.classList.remove('open');document.body.classList.remove('pop-keyboard-open');popActiveNumeric=null;if(window.AndroidInput)AndroidInput.setNumericFocused(false);};
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches(numericSelector))popShowNumericKeyboard(e.target);else if(!popNumericKeyboard.contains(e.target))popHideNumericKeyboard();},true);
+document.addEventListener('focusout',e=>{if(e.target===popActiveNumeric)setTimeout(()=>{if(!popNumericKeyboard.contains(document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches(numericSelector)))popHideNumericKeyboard();},0);},true);
+const popSetValue=(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+const popInsert=(el,key)=>{
+ let start=el.selectionStart??el.value.length,end=el.selectionEnd??start,before=el.value;
+ if(key==='minus'){let value=before.startsWith('-')?before.slice(1):'-'+before;popSetValue(el,value);let pos=Math.max(0,start+(before.startsWith('-')?-1:1));try{el.setSelectionRange(pos,pos);}catch{}return;}
+ let value=key==='decimal'?',':key;
+ if(key==='decimal'&&/[.,]/.test(before))return;
+ value=before.slice(0,start)+value+before.slice(end);popSetValue(el,value);let pos=start+(key==='decimal'?1:key.length);try{el.setSelectionRange(pos,pos);}catch{}
+};
+const popDelete=el=>{let a=el.selectionStart??el.value.length,b=el.selectionEnd??a;if(a===b&&a>0)a--;popSetValue(el,el.value.slice(0,a)+el.value.slice(b));try{el.setSelectionRange(a,a);}catch{}};
+popNumericKeyboard.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+popNumericKeyboard.addEventListener('click',e=>{
+ const button=e.target.closest('button[data-key]');if(!button||!popActiveNumeric)return;
+ const key=button.dataset.key,el=popActiveNumeric;
+ if(key==='delete'){popDelete(el);return;}
+ if(key==='clear'){popSetValue(el,'');try{el.setSelectionRange(0,0);}catch{}return;}
+ if(key==='next'){const fields=popNumericFields().filter(x=>!x.disabled&&x.type!=='hidden');const next=fields[fields.indexOf(el)+1];if(next){next.focus();try{next.select();}catch{}}else{el.blur();popHideNumericKeyboard();}return;}
+ if(key==='done'){el.blur();popHideNumericKeyboard();return;}
+ popInsert(el,key);el.focus();
+});
+"""
+if 'const popNumericKeyboard=' not in html:
+    marker = "const numericSelector='input#L,input#i1,input#h1,input#i2,input#m,input#iy1,input#iy2,input#thicknessValue,input[data-row]:not([data-key=\"pk\"]),input[data-anchor-y]';"
+    if html.count(marker)!=1: raise SystemExit('1.7.13: numeric selector insertion point missing')
+    html=html.replace(marker,marker+'\n'+logic)
+if 'const popNumericKeyboard=' not in html: raise SystemExit('1.7.13: keypad JS missing')
+html_path.write_text(html,encoding='utf-8')
+
+java_path=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+java=java_path.read_text(encoding='utf-8')
+old="""    @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        InputConnection connection = super.onCreateInputConnection(outAttrs);
+        if (connection != null && signedNumericInput) {
+            outAttrs.inputType = InputType.TYPE_CLASS_NUMBER
+                    | InputType.TYPE_NUMBER_FLAG_DECIMAL
+                    | InputType.TYPE_NUMBER_FLAG_SIGNED;
+            outAttrs.imeOptions |= EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+        }
+        return connection;
+    }"""
+new="""    @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        if (signedNumericInput) return null;
+        return super.onCreateInputConnection(outAttrs);
+    }"""
+if old not in java: raise SystemExit('1.7.13: WebView input connection block not found')
+java=java.replace(old,new)
+old="""                webView.setSignedNumericInput(enabled);
+                if (enabled) {
+                    webView.post(() -> {
+                        InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null && webView != null) imm.restartInput(webView);
+                    });
+                }"""
+new="""                webView.setSignedNumericInput(enabled);
+                InputMethodManager imm = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    if (enabled) imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
+                    else webView.post(() -> { if (webView != null) imm.restartInput(webView); });
+                }"""
+if old not in java: raise SystemExit('1.7.13: Android bridge block not found')
+java=java.replace(old,new)
+java_path.write_text(java,encoding='utf-8')
+gpath=root/'app/build.gradle'
+g=gpath.read_text(encoding='utf-8')
+g=re.sub(r'versionCode\s+\d+','versionCode 31',g)
+g=re.sub(r"versionName\s+'[^']+'","versionName '1.7.13'",g)
+if 'versionCode 31' not in g or "versionName '1.7.13'" not in g: raise SystemExit('1.7.13: Gradle version update failed')
+gpath.write_text(g,encoding='utf-8')
+print('Prepared Poperechnik 1.7.13 with in-app numeric keypad')
