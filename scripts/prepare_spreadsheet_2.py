@@ -16,7 +16,6 @@ def sub(old, new, name):
 sub("function showKeyboard(el){$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
     "function showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\\\"sign\\\"],[data-key=\\\"stationplus\\\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.key=station?'stationplus':'sign';sign.textContent=station?'+':'±';}$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
     'picketage keyboard sign')
-sub("const el=activeInput,key=btn.dataset.key;","let el=activeInput;if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}if(!el)return;const key=btn.dataset.key;",'rebind keypad target after table rerender')
 sub("}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='decimal')",
     "}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='stationplus'){if(!v.includes('+')&&v.length)v=v.slice(0,a)+'+'+v.slice(b);}else if(key==='decimal')",
 
@@ -64,8 +63,8 @@ sub('<button data-key="1">',
     '<button class="kb-hide" data-key="hide">Скрыть клавиатуру ↓</button><button data-key="1">',
     'keyboard hide control')
 sub("const el=activeInput,key=btn.dataset.key;let a=el.selectionStart??el.value.length",
-    "const el=activeInput,key=btn.dataset.key;if(key==='hide'){hideKeyboard();return;}let a=el.selectionStart??el.value.length",
-    'keyboard hide action')
+    "let el=activeInput;if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}if(!el)return;const key=btn.dataset.key;if(key==='hide'){hideKeyboard();return;}let a=el.selectionStart??el.value.length",
+    'keyboard hide action and recover live cell after rerender')
 sub("$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});",
     "$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});\nlet pinchStartDistance=0,pinchStartZoom=1,currentGridZoom=1;\nconst gridScroll=$('gridBody').closest('.grid-scroll');\nconst touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);\ngridScroll.addEventListener('touchstart',e=>{if(e.touches.length===2){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;pinchStartDistance=touchDistance(e.touches);pinchStartZoom=currentGridZoom;}},{passive:true});\ngridScroll.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchStartDistance>0){e.preventDefault();const next=Math.max(.65,Math.min(1.6,pinchStartZoom*touchDistance(e.touches)/pinchStartDistance));currentGridZoom=Math.round(next*100)/100;$('grid').style.setProperty('--grid-zoom',String(currentGridZoom));}},{passive:false});\nconst finishPinch=()=>{pinchStartDistance=0;};gridScroll.addEventListener('touchend',finishPinch,{passive:true});gridScroll.addEventListener('touchcancel',finishPinch,{passive:true});",
     'two finger pinch zoom')
@@ -801,6 +800,9 @@ for _needle in ("let rangeMenuPress=", "const __paintSelectionWithDragPreview = 
         raise SystemExit('2.1.21: interaction patch was emitted outside application scope: ' + _needle)
 if _final_html.find("rangeMenuGrid.addEventListener('pointerdown'") > _iife_end:
     raise SystemExit('2.1.21: range menu handler is outside application scope')
+for _needle in ('querySelector(\'[data-key="sign"],[data-key="stationplus"]\')', 'if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}'):
+    if _needle not in _final_html:
+        raise SystemExit('2.1.23: keypad recovery guard missing: ' + _needle)
 for _needle in ('querySelector(\'[data-key="sign"],[data-key="stationplus"]\')', 'if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}'):
     if _needle not in _final_html:
         raise SystemExit('2.1.23: keypad recovery guard missing: ' + _needle)
