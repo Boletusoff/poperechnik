@@ -560,3 +560,67 @@ if 'versionCode 36' not in g or "versionName '1.7.18'" not in g:
 gpath.write_text(g, encoding='utf-8')
 html_path.write_text(html, encoding='utf-8')
 print('Prepared Poperechnik 1.7.18: known top I1 and left H1 are green; unknown right H2, bottom I2 and slope are red')
+
+
+# Version 1.7.19: correct cross-section labels and show total area directly under the drawing.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+bt = chr(96)
+
+# The upper known edge is L; the left and right heights use lowercase h.
+replacements = [
+    ("if(v.I1>0)dims+=seg(p0,p1,'I₁ = ' + fmt(v.I1) + ' м','#147d58',1.55);",
+     "if(v.L>0)dims+=seg(p0,p1,'L = ' + fmt(v.L) + ' м','#147d58',1.55);"),
+    ("if(v.h1>0)dims+=seg(p0,p4,'H₁ = ' + fmt(v.h1) + ' м','#147d58',-1.65);",
+     "if(v.h1>0)dims+=seg(p0,p4,'h₁ = ' + fmt(v.h1) + ' м','#147d58',-1.65);"),
+    ("if(v.h2>0)dims+=seg(p1,p2,'H₂ = ' + fmt(v.h2) + ' м','#a32929',1.65);",
+     "if(v.h2>0)dims+=seg(p1,p2,'h₂ = ' + fmt(v.h2) + ' м','#a32929',1.65);"),
+    ("if(v.I2>0)dims+=seg(p4,p2,'I₂ = ' + fmt(v.I2) + ' м','#a32929',1.55);",
+     "if(v.I1>0)dims+=seg(p4,p2,'I₁ = ' + fmt(v.I1) + ' м','#a32929',1.55);"),
+    ("if(valid&&v.O>0)dims+=seg(p1,p3,'O = ' + fmt(v.O) + ' м','#a32929',1.35);",
+     "if(valid&&v.I2>0)dims+=seg(p1,p3,'I₂ = ' + fmt(v.I2) + ' м','#a32929',1.35);")
+]
+for old,new in replacements:
+    if html.count(old) != 1:
+        raise SystemExit('1.7.19: expected drawing label not found exactly once: '+old)
+    html=html.replace(old,new)
+
+old_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2,I1=L,I2=Math.hypot(b,h1-h2-d1),I=I1+I2;"
+new_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2,I1=b,I2=O,I=I1+I2;"
+if html.count(old_calc) != 1:
+    raise SystemExit('1.7.19: total length calculation block not found')
+html=html.replace(old_calc,new_calc)
+
+# Add a distinct total-area line immediately below the cross-section SVG.
+svg_close = '</svg>'
+if html.count(svg_close) != 1:
+    raise SystemExit('1.7.19: expected one plot SVG closing tag')
+area_line = '<div class="profile-total-area">S = <strong id="profileTotalArea">—</strong> м²</div>'
+html=html.replace(svg_close,svg_close+'\n'+area_line)
+if '.profile-total-area' not in html:
+    style_end = '</style>'
+    if html.count(style_end) != 1:
+        raise SystemExit('1.7.19: style insertion point not found')
+    html=html.replace(style_end,'.profile-total-area{margin:10px 4px 0;text-align:center;font-weight:700;font-size:1.05rem;color:var(--text)}\n'+style_end)
+else:
+    # The style rule is inserted independently if only the markup is present.
+    style_end='</style>'
+    if '.profile-total-area{' not in html:
+        if html.count(style_end)!=1: raise SystemExit('1.7.19: style insertion point not found')
+        html=html.replace(style_end,'.profile-total-area{margin:10px 4px 0;text-align:center;font-weight:700;font-size:1.05rem;color:var(--text)}\n'+style_end)
+
+old_update = "$('S').textContent=fmt(S);$('I').textContent=fmt(I);"
+new_update = "$('S').textContent=fmt(S);$('I').textContent=fmt(I);$('profileTotalArea').textContent=fmt(S);"
+if html.count(old_update) != 1:
+    raise SystemExit('1.7.19: calculation display update point not found')
+html=html.replace(old_update,new_update)
+
+html_path.write_text(html,encoding='utf-8')
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 37', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.19'", g)
+if 'versionCode 37' not in g or "versionName '1.7.19'" not in g:
+    raise SystemExit('1.7.19 Gradle metadata update failed')
+gpath.write_text(g,encoding='utf-8')
+print('Prepared Poperechnik 1.7.19: top L, lowercase h1/h2, bottom I1, diagonal I2, total I=I1+I2 and total area S below drawing')
