@@ -35,8 +35,8 @@ sub("areas.push({sl,sr,st:sl+sr,k2,ok});if(ok){totalL+=sl;totalR+=sr;}else missi
     "const valid=ok&&Number.isFinite(sl)&&Number.isFinite(sr);areas.push({sl,sr,st:sl+sr,k2,ok,valid});if(valid){totalL+=sl;totalR+=sr;}else if(!ok)missing++;else invalidGeometry++;", "geometry validation")
 sub("<td>${a.ok?fmt(a.k2):'—'}</td><td>${a.ok?fmt(a.sl):'—'}</td><td>${a.ok?fmt(a.sr):'—'}</td><td><b>${a.ok?fmt(a.st):'—'}</b></td>",
     "<td>${a.ok?fmt(a.k2):'—'}</td><td>${a.valid?fmt(a.sl):'—'}</td><td>${a.valid?fmt(a.sr):'—'}</td><td><b>${a.valid?fmt(a.st):'—'}</b></td>", "initial geometry display")
-sub("c[12].textContent=a.ok?fmt(a.k2):'—';c[13].textContent=a.ok?fmt(a.sl):'—';c[14].textContent=a.ok?fmt(a.sr):'—';c[15].innerHTML=\`<b>${a.ok?fmt(a.st):'—'}</b>\`;",
-    "c[12].textContent=a.ok?fmt(a.k2):'—';c[13].textContent=a.valid?fmt(a.sl):'—';c[14].textContent=a.valid?fmt(a.sr):'—';c[15].innerHTML=\`<b>${a.valid?fmt(a.st):'—'}</b>\`;", "live geometry display")
+sub("c[12].textContent=a.ok?fmt(a.k2):'—';c[13].textContent=a.ok?fmt(a.sl):'—';c[14].textContent=a.ok?fmt(a.sr):'—';c[15].innerHTML=`<b>${a.ok?fmt(a.st):'—'}</b>`;",
+    "c[12].textContent=a.ok?fmt(a.k2):'—';c[13].textContent=a.valid?fmt(a.sl):'—';c[14].textContent=a.valid?fmt(a.sr):'—';c[15].innerHTML=`<b>${a.valid?fmt(a.st):'—'}</b>`;", "live geometry display")
 sub("Поперечников: ${rows.length}. Без назначенной толщины: ${missing}. Для таких сечений площади и объёмы не рассчитываются.",
     "Поперечников: ${rows.length}. Без назначенной толщины: ${missing}. С недопустимой геометрией: ${invalidGeometry}. Для таких сечений площади и объёмы не рассчитываются.", "summary message")
 sub("rows[x.r][key]=key==='pk'?first.input.value:+first.input.value;",
