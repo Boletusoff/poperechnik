@@ -832,10 +832,9 @@ _replace_once(
 )
 _replace_once(
     '.keyboard.open{display:grid}.keyboard button.kb-hide{',
-    '.keyboard.open{display:grid}.kb-toolbar{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}.kb-toolbar button{height:30px;font-size:13px}.kb-toolbar span{font-size:12px;color:#425b68;white-space:nowrap}.kb-advanced{display:none;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.kb-advanced button{height:42px;font-size:17px}.keyboard.math-open>button{display:none}.keyboard.math-open .kb-advanced{display:grid}.keyboard button.kb-hide{',
+    '.keyboard.open{display:grid}.kb-toolbar{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}.kb-toolbar button{height:30px;font-size:13px}.kb-toolbar span{font-size:12px;color:#425b68;white-space:nowrap}.kb-advanced{display:none;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.kb-advanced button{height:42px;font-size:17px}.keyboard.math-open>button{display:none}.keyboard.math-open>button.kb-hide{display:block;grid-column:1/-1;height:30px;font-size:13px}.keyboard.math-open .kb-advanced{display:grid}.keyboard button.kb-hide{',
     'advanced keyboard styles'
 )
-# The Enter key now advances down one row in the same column and leaves the keypad open.
 _replace_once(
     "else if(key==='done'){save();$('keyboard').classList.remove('open');document.body.classList.remove('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(false);activeInput=el;return;}",
     "else if(key==='done'){const r=+el.dataset.r+1,c=+el.dataset.c;if(r>=state.rows.length)state.rows.push({});setActive(r,c,true);const next=cellInput(r,c);if(next){activeInput=next;showKeyboard(next);}save();return;}",
@@ -868,8 +867,6 @@ _replace_once(
     "function unary(){if(peek()==='-'){take();return -unary();}if(peek()==='+'){take();return unary();}let v=primary();if(peek()==='^'){take();v=Math.pow(v,unary());}return v;}",
     'power operator'
 )
-
-# Angle mode and memory state live for the whole application, independently of the selected cell.
 _replace_once(
     "let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false,pointerStartX=0,pointerStartY=0,rangeSelectMode=false,rangeAnchor=null,rangeSelectionJustCompleted=false;",
     "let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false,pointerStartX=0,pointerStartY=0,rangeSelectMode=false,rangeAnchor=null,rangeSelectionJustCompleted=false;\nlet angleMode='DEG',mathMemory=null;",
@@ -890,7 +887,7 @@ function mathCell(){
   let el=activeInput;if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}return el;
 }
 function mathWrite(el,value,caret){
-  const r=+el.dataset.r,c=+el.dataset.c,col=state.columns[c];
+  const r=+el.dataset.r,c=+el.dataset.c;
   el.value=String(value);set(r,c,el.value);$('formulaInput').value=el.value;updateProfile();scheduleSave();
   try{el.focus();el.setSelectionRange(caret,caret);}catch(e){}
 }
@@ -898,3 +895,92 @@ function mathInsert(token){
   const el=mathCell();if(!el)return;
   let v=el.value,a=el.selectionStart??v.length,b=el.selectionEnd??a;
   if(!v.startsWith('=')){v='='+v;a++;b++;}
+  const out=v.slice(0,a)+token+v.slice(b);mathWrite(el,out,a+token.length);
+}
+function mathFunction(name){
+  const el=mathCell();if(!el)return;
+  const raw=el.value.trim(),n=parseNum(raw);
+  if(raw&&!raw.startsWith('=')&&Number.isFinite(n)){
+    if(name==='SQRT')return mathWrite(el,'=SQRT('+raw+')',raw.length+7);
+    if(name==='SIN'||name==='COS'||name==='TAN')return mathWrite(el,'='+name+'('+raw+')',raw.length+name.length+3);
+    if(name==='RECIP')return mathWrite(el,'=1/('+raw+')',raw.length+4);
+  }
+  mathInsert(name+'(');
+}
+function setMathPanel(open){
+  $('keyboard').classList.toggle('math-open',!!open);
+  const b=$('keyboard').querySelector('[data-key="toggle-math"]');
+  if(b)b.textContent=open?'123 Числа':'ƒx Математика';
+}
+function runMathKey(key){
+  const el=mathCell();if(!el)return;
+  if(key==='mem-ms'){
+    const value=valueAt(+el.dataset.r,+el.dataset.c);
+    if(!Number.isFinite(value)){toast('В активной ячейке нет числового значения.');return;}
+    mathMemory=value;persistMathMemory();toast('Значение сохранено в памяти.');return;
+  }
+  if(key==='mem-mc'){mathMemory=null;persistMathMemory();toast('Память очищена.');return;}
+  if(key==='mem-mr'){
+    if(mathMemory===null){toast('Память пуста.');return;}
+    const v=String(Number(mathMemory.toPrecision(12))),raw=el.value;
+    if(raw.startsWith('='))mathInsert(v);
+    else{const a=el.selectionStart??raw.length,b=el.selectionEnd??a;const out=raw.slice(0,a)+v+raw.slice(b);mathWrite(el,out,a+v.length);}
+    return;
+  }
+  if(key==='angle-mode'){angleMode=angleMode==='DEG'?'RAD':'DEG';const b=$('keyboard').querySelector('[data-key="angle-mode"]');if(b)b.textContent=angleMode;return;}
+  const tokens={'math-square':'^2','math-power':'^(','math-pi':'PI','math-open':'(','math-close':')','math-div':'/','math-mul':'*','math-sub':'-','math-add':'+'};
+  if(key==='math-sqrt')return mathFunction('SQRT');
+  if(key==='math-sin')return mathFunction('SIN');
+  if(key==='math-cos')return mathFunction('COS');
+  if(key==='math-tan')return mathFunction('TAN');
+  if(key==='math-recip')return mathFunction('RECIP');
+  if(Object.prototype.hasOwnProperty.call(tokens,key))return mathInsert(tokens[key]);
+}
+$('keyboard').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-key]');if(!btn)return;
+  const key=btn.dataset.key;
+  if(key==='toggle-math'){e.preventDefault();e.stopImmediatePropagation();setMathPanel(!$('keyboard').classList.contains('math-open'));return;}
+  if(key==='angle-mode'||key.startsWith('math-')||key.startsWith('mem-')){
+    e.preventDefault();e.stopImmediatePropagation();runMathKey(key);return;
+  }
+},true);
+let keyboardTouchX=0,keyboardTouchY=0;
+$('keyboard').addEventListener('touchstart',e=>{
+  if(e.touches.length!==1)return;
+  keyboardTouchX=e.touches[0].clientX;keyboardTouchY=e.touches[0].clientY;
+},{passive:true});
+$('keyboard').addEventListener('touchend',e=>{
+  if(!e.changedTouches.length)return;
+  const dx=e.changedTouches[0].clientX-keyboardTouchX,dy=e.changedTouches[0].clientY-keyboardTouchY;
+  if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.25){
+    e.preventDefault();setMathPanel(dx<0);
+  }
+},{passive:false});
+updateMemoryIndicator();
+"""
+if _h.count('})();') != 1:
+    raise SystemExit('2.1.24: expected one application IIFE closing point')
+_h = _h.replace('})();', _math_js + '\n})();', 1)
+_hpath.write_text(_h, encoding='utf-8')
+
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 65', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.24'", _gs)
+if 'versionCode 65' not in _gs or "versionName '2.1.24'" not in _gs:
+    raise SystemExit('2.1.24: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+
+_final_html = _hpath.read_text(encoding='utf-8')
+_iife_end = _final_html.find('})();')
+if _iife_end < 0 or _final_html.count('})();') != 1:
+    raise SystemExit('2.1.24: application IIFE boundary is missing or ambiguous')
+for _needle in ("function updateMemoryIndicator()", "function runMathKey(key)", "data-key=\"mem-ms\"", "data-key=\"math-sqrt\""):
+    if _final_html.find(_needle) < 0 or _final_html.find(_needle) > _iife_end:
+        raise SystemExit('2.1.24: math keyboard patch missing or outside application scope: ' + _needle)
+for _forbidden in ('data-key="math-ln"', 'data-key="math-log"'):
+    if _forbidden in _final_html:
+        raise SystemExit('2.1.24: logarithm key must not be present')
+if "else if(key==='done'){const r=+el.dataset.r+1,c=+el.dataset.c;" not in _final_html:
+    raise SystemExit('2.1.24: Enter navigation patch missing')
+print('Prepared Poperechnik 2.1.24: Enter navigation, swipe math panel, degree/radian trig, and persistent MS/MR/MC memory')
