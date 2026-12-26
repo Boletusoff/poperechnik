@@ -284,3 +284,5 @@ _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.5 picket notation')
 
 # 2.1.5: ensure the picket-format revision is built by the push workflow.
+
+# 2.1.5: rebuild after formatter escaping correction.
