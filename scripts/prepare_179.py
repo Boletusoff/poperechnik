@@ -65,3 +65,44 @@ rp = root / 'README_RU.txt'
 if rp.exists():
     rp.write_text(rp.read_text(encoding='utf-8') + '\n\nВерсия 1.7.9: отрицательные значения вводятся через текстовую клавиатуру Android в полях уклонов и отметок; отрицательные значения запрещены для длин, толщин, ширин и заложения откосов. Сохранены автоматическое вписывание поперечника, масштабирование и перемещение жестами, динамическая масштабная линейка.\n', encoding='utf-8')
 print('Prepared Poperechnik 1.7.9')
+
+
+# Version 1.7.10: use the Android decimal keypad and filter every numeric field.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+html = html.replace('inputmode="text"', 'inputmode="decimal"')
+if 'inputmode="text"' in html:
+    raise SystemExit('Full text keyboard setting remains')
+html = html.replace(
+    '<div class="footer">Расчёты выполняются на устройстве</div>\\n</main>\\n<script>',
+    '<div class="footer">Расчёты выполняются на устройстве</div>\\n</main>\\n<button id="numericSignToggle" type="button" aria-label="Поставить или убрать минус" title="Поставить или убрать минус">±</button>\\n<script>'
+)
+html = html.replace(
+    '.footer{text-align:center;color:#83939d;font-size:11px;padding:10px}',
+    '.footer{text-align:center;color:#83939d;font-size:11px;padding:10px}\\n#numericSignToggle{display:none;position:fixed;top:10px;right:10px;z-index:1000;width:44px;height:44px;border:0;border-radius:50%;background:#142b3b;color:#fff;font:700 22px Arial,sans-serif;box-shadow:0 2px 8px #0003;touch-action:manipulation}#numericSignToggle.show{display:block}'
+)
+needle = "const val=id=>{const x=parseNumeric($(id).value);return Number.isFinite(x)?x:0};"
+logic = needle + """
+const numericSelector='input#L,input#i1,input#h1,input#i2,input#m,input#iy1,input#iy2,input#thicknessValue,input[data-row]:not([data-key="pk"]),input[data-anchor-y]';
+const cleanNumericText=raw=>{let out='',decimal=false;for(const ch of String(raw??'')){if(ch>='0'&&ch<='9'){out+=ch;continue;}if((ch===','||ch==='.')&&!decimal){out+=ch;decimal=true;continue;}if(ch==='-'&&out===''){out='-';}}return out;};
+document.addEventListener('input',e=>{const el=e.target;if(!el.matches(numericSelector))return;const before=el.value,pos=el.selectionStart??before.length,clean=cleanNumericText(before);if(clean!==before){const caret=cleanNumericText(before.slice(0,pos)).length;el.value=clean;try{el.setSelectionRange(caret,caret);}catch{}}},true);
+const signButton=$('numericSignToggle');let activeNumericInput=null;
+document.addEventListener('focusin',e=>{if(e.target.matches(numericSelector)){activeNumericInput=e.target;signButton.classList.add('show');}else if(e.target!==signButton){activeNumericInput=null;signButton.classList.remove('show');}});
+document.addEventListener('focusout',e=>{if(e.target===activeNumericInput&&e.relatedTarget!==signButton){activeNumericInput=null;signButton.classList.remove('show');}});
+signButton.addEventListener('pointerdown',e=>e.preventDefault());
+signButton.addEventListener('click',()=>{const el=activeNumericInput;if(!el)return;el.value=el.value.startsWith('-')?el.value.slice(1):'-'+el.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();});
+"""
+if html.count(needle) != 1:
+    raise SystemExit('Could not locate numeric parser insertion point')
+html = html.replace(needle, logic)
+if 'numericSignToggle' not in html or 'cleanNumericText' not in html:
+    raise SystemExit('Numeric-only keyboard controls were not inserted')
+html_path.write_text(html, encoding='utf-8')
+gradle_path = root / 'app/build.gradle'
+gradle = gradle_path.read_text(encoding='utf-8')
+gradle = re.sub(r'versionCode\\s+\\d+', 'versionCode 28', gradle)
+gradle = re.sub(r"versionName\\s+'[^']+'", "versionName '1.7.10'", gradle)
+if 'versionCode 28' not in gradle or "versionName '1.7.10'" not in gradle:
+    raise SystemExit('Version 1.7.10 metadata validation failed')
+gradle_path.write_text(gradle, encoding='utf-8')
+print('Prepared Poperechnik 1.7.10: decimal keypad, strict numeric input, and ± sign button')
