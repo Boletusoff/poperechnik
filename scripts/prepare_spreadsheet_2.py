@@ -263,3 +263,22 @@ if 'versionCode 45' not in _gs or "versionName '2.1.4'" not in _gs:
     raise SystemExit('2.1.4: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.4 selected-row profile')
+
+
+# 2.1.5: format station values as kilometre+metre picket notation.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_station = "const pk=String(get(r,0)??'').trim();$('profileTitle').textContent=pk?'Поперечник ПК '+pk.replace(/^ПК\\\\s*/i,''):'Поперечник —';"
+_new_station = """const rawStation=String(get(r,0)??'').trim().replace(/^ПК\\\\s*/i,'');let station=rawStation;if(!rawStation.includes('+')){const compact=rawStation.replace(/^(\\\\d+)[\\\\s,](\\\\d{1,2})$/,'$1.$2').replace(/\\\\s/g,'').replace(',','.');const m=compact.match(/^(\\\\d+)(?:\\\\.(\\\\d+))?$/);if(m){const digits=m[1],km=digits.length>2?digits.slice(0,-2):'0',metres=digits.slice(-2).padStart(2,'0');station=km+'+'+metres+(m[2]?','+m[2]:'');}}$('profileTitle').textContent=station?'Поперечник ПК '+station:'Поперечник —';"""
+if _old_station not in _h:
+    raise SystemExit('2.1.5: current profile station formatter not found')
+_h = _h.replace(_old_station, _new_station, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 46', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.5'", _gs)
+if 'versionCode 46' not in _gs or "versionName '2.1.5'" not in _gs:
+    raise SystemExit('2.1.5: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.5 picket notation')
