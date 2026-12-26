@@ -391,3 +391,33 @@ if 'versionCode 50' not in _gs or "versionName '2.1.9'" not in _gs:
 _hpath.write_text(_h, encoding='utf-8')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.9: touch scrolling dismisses keypad; next tap reopens it')
+
+
+# 2.1.10: recover keypad activation after a native WebView scroll gesture.
+# Reset click suppression at the beginning of every new cell press (capture phase),
+# then explicitly restore input focus when the user taps a cell.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_anchor = "let suppressNextCellClick=false;"
+if _h.count(_anchor) != 1:
+    raise SystemExit('2.1.10: click suppression state not found')
+_press_reset = """$('gridBody').addEventListener('pointerdown',e=>{if(e.target.closest('input[data-r]'))suppressNextCellClick=false;},{capture:true,passive:true});
+"""
+if _h.count(_press_reset) != 0:
+    raise SystemExit('2.1.10: pointer reset already exists')
+_h = _h.replace(_anchor, _anchor + "\n" + _press_reset, 1)
+_click_pattern = re.compile(r"\$\('gridBody'\)\.addEventListener\('click',e=>\{const el=e\.target\.closest\('input\[data-r\]'\);.*?\}\);", re.S)
+_click_match = _click_pattern.search(_h)
+if not _click_match:
+    raise SystemExit('2.1.10: cell click handler not found')
+_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;if(document.activeElement!==el){try{el.focus({preventScroll:true});}catch(_){el.focus();}}showKeyboard(el);});"
+_h = _h[:_click_match.start()] + _new_click + _h[_click_match.end():]
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 51', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.10'", _gs)
+if 'versionCode 51' not in _gs or "versionName '2.1.10'" not in _gs:
+    raise SystemExit('2.1.10: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.10: reset stale swipe suppression and restore cell focus on tap')
