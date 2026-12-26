@@ -138,8 +138,8 @@ target = root / 'app/src/main/assets/www/index.html'
 target.write_text(html, encoding='utf-8')
 gradle = root / 'app/build.gradle'
 g = gradle.read_text(encoding='utf-8')
-g = re.sub('versionCode[ ]+[0-9]+', 'versionCode 39', g)
-g = re.sub("versionName[ ]+'[^']+'", "versionName '2.0.0'", g)
+g = re.sub('versionCode[ ]+[0-9]+', 'versionCode 40', g)
+g = re.sub("versionName[ ]+'[^']+'", "versionName '2.0.1'", g)
 if 'versionCode 39' not in g or "versionName '2.0.0'" not in g:
     raise SystemExit('Gradle metadata update failed')
 gradle.write_text(g, encoding='utf-8')
