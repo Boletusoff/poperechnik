@@ -689,7 +689,7 @@ print('Prepared Poperechnik 2.1.18: removed large mode-change hints; marker rema
 _hpath = root / 'app/src/main/assets/www/index.html'
 _h = _hpath.read_text(encoding='utf-8')
 _range_menu_js = r"""
-let rangeMenuPress=false,rangeMenuLong=false,rangeMenuTimer=null;
+let rangeMenuPress=false,rangeMenuLong=false,rangeMenuTimer=null,rangeMenuX=0,rangeMenuY=0;
 const rangeMenuGrid=$('gridBody');
 rangeMenuGrid.addEventListener('pointerdown',e=>{
   const cell=e.target.closest('input[data-r]');if(!cell)return;
@@ -698,10 +698,11 @@ rangeMenuGrid.addEventListener('pointerdown',e=>{
   const inside=r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1;
   if(!multi||!inside)return;
   e.stopImmediatePropagation();
-  rangeMenuPress=true;rangeMenuLong=false;
+  rangeMenuPress=true;rangeMenuLong=false;rangeMenuX=e.clientX;rangeMenuY=e.clientY;
   clearTimeout(rangeMenuTimer);
   rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;rangeMenuLong=true;hideKeyboard();openMenu();},560);
 },true);
+rangeMenuGrid.addEventListener('pointermove',e=>{if(rangeMenuPress&&Math.hypot(e.clientX-rangeMenuX,e.clientY-rangeMenuY)>10){clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuLong=false;}},true);
 rangeMenuGrid.addEventListener('click',e=>{
   if(!rangeMenuPress)return;
   e.preventDefault();e.stopImmediatePropagation();
