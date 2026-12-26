@@ -311,3 +311,27 @@ if 'versionCode 47' not in _gs or "versionName '2.1.6'" not in _gs:
     raise SystemExit('2.1.6: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.6 tap/long-press separation')
+
+
+# 2.1.7: long press must dismiss the cell keyboard before opening the context menu.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},850);"
+_new_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;hideKeyboard();inp.blur();openMenu();},850);"
+if _old_timer not in _h:
+    raise SystemExit('2.1.7: long-press timer source not found')
+_h = _h.replace(_old_timer, _new_timer, 1)
+_old_context = "$('gridBody').addEventListener('contextmenu',e=>{if(e.target.closest('input[data-r]')){e.preventDefault();openMenu();}});"
+_new_context = "$('gridBody').addEventListener('contextmenu',e=>{const inp=e.target.closest('input[data-r]');if(inp){e.preventDefault();e.stopPropagation();clearTimeout(longPressTimer);longPressTimer=null;longPressFired=true;dragging=false;hideKeyboard();inp.blur();openMenu();}});"
+if _old_context not in _h:
+    raise SystemExit('2.1.7: native contextmenu handler not found')
+_h = _h.replace(_old_context, _new_context, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 48', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.7'", _gs)
+if 'versionCode 48' not in _gs or "versionName '2.1.7'" not in _gs:
+    raise SystemExit('2.1.7: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.7: hide keyboard on long press')
