@@ -185,4 +185,25 @@ _h = _h.replace("if(mode==='series'&&width===1)", "if(mode==='series'&&(d.r1>s.r
 _h = _h.replace("else if(mode==='series'&&height===1)", "else if(mode==='series'&&(d.c1>s.c1||d.c0<s.c0)&&height===1)")
 _hpath.write_text(_h, encoding='utf-8')
 
+# Compact floating cell toolbar: keep the selected cell visible.
+_h = _hpath.read_text(encoding='utf-8')
+_old_css = ".context{display:none;position:fixed;left:8px;top:8px;right:auto;bottom:auto;width:min(94vw,520px);max-width:520px;z-index:60;background:#142b3b;color:white;border-radius:12px;padding:7px;box-shadow:0 5px 22px #10253655}.context.open{display:block}.context-title{display:none}.context-grid{display:flex;flex-flow:row nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}.context-grid::-webkit-scrollbar{display:none}.context button{flex:0 0 auto;min-height:40px;border:0;border-radius:8px;background:#fff;color:#17384b;padding:8px 12px;font:600 13px inherit;touch-action:pan-x}.context button.danger{color:#a52d2d}"
+_new_css = ".context{display:none;position:fixed;left:8px;top:8px;right:auto;bottom:auto;width:max-content;max-width:calc(100vw - 16px);z-index:60;background:#142b3b;color:white;border-radius:9px;padding:4px;box-shadow:0 3px 12px #10253644}.context.open{display:block}.context-title{display:none}.context-grid{display:flex;flex-flow:row nowrap;gap:4px;max-width:calc(100vw - 24px);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}.context-grid::-webkit-scrollbar{display:none}.context button{flex:0 0 auto;min-height:32px;border:0;border-radius:6px;background:#fff;color:#17384b;padding:5px 9px;font:600 12px inherit;touch-action:pan-x}.context button.danger{color:#a52d2d}"
+if _old_css not in _h:
+    raise SystemExit('Could not locate current context toolbar CSS')
+_h = _h.replace(_old_css, _new_css, 1)
+_old_fn = "function openMenu(){const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;const panel=$('contextMenu'),cell=$('gridBody').querySelector(`td[data-r="${state.active.r}"][data-c="${state.active.c}"]`),rect=cell?.getBoundingClientRect();panel.classList.add('open');const keyboardOpen=$('keyboard').classList.contains('open'),limit=window.innerHeight-(keyboardOpen?260:58);let top=rect?rect.top-50:8;if(top>limit)top=limit;if(top<8)top=8;let left=rect?Math.min(Math.max(8,rect.left),window.innerWidth-panel.offsetWidth-8):8;panel.style.top=top+'px';panel.style.left=left+'px';}"
+_new_fn = "function openMenu(){const b=rangeBounds();$('contextTitle').textContent=`Выделено: ${address(b.r0,b.c0)}:${address(b.r1,b.c1)}`;const panel=$('contextMenu'),cell=$('gridBody').querySelector(`td[data-r="${state.active.r}"][data-c="${state.active.c}"]`),rect=cell?.getBoundingClientRect();panel.classList.add('open');const keyboardOpen=$('keyboard').classList.contains('open'),bottomLimit=window.innerHeight-(keyboardOpen?260:8);const panelHeight=panel.offsetHeight;let top=rect?rect.top-panelHeight-6:8;if(top<8&&rect)top=rect.bottom+6;if(top+panelHeight>bottomLimit)top=Math.max(8,bottomLimit-panelHeight);let left=rect?Math.min(Math.max(8,rect.left),window.innerWidth-panel.offsetWidth-8):8;panel.style.top=top+'px';panel.style.left=left+'px';}"
+if not _h.includes(_old_fn):
+    raise SystemExit('Could not locate current openMenu positioning function')
+_h = _h.replace(_old_fn, _new_fn, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 42', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.1'", _gs)
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.1 compact cell toolbar')
+
+
 
