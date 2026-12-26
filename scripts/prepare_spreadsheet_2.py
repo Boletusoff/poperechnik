@@ -296,11 +296,12 @@ _new_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;
 if _old_timer not in _h:
     raise SystemExit('2.1.6: long-press timer source not found')
 _h = _h.replace(_old_timer, _new_timer, 1)
-_old_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});"
-_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});"
-if _old_click not in _h:
+_click_pattern = re.compile(r"\\$\\('gridBody'\\)\\.addEventListener\\('click',e=>\\{.*?\\}\\);")
+_click_match = _click_pattern.search(_h)
+if not _click_match:
     raise SystemExit('2.1.6: cell click handler source not found')
-_h = _h.replace(_old_click, _new_click, 1)
+_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});"
+_h = _h[:_click_match.start()] + _new_click + _h[_click_match.end():]
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
