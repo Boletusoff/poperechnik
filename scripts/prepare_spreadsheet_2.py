@@ -127,7 +127,7 @@ sub("if(action==='rename'){renameColumn();return;}if(action==='deleteRow')",
     "if(action==='rename'){renameColumn();return;}if(action==='deleteCol'){deleteColumnSelected();return;}if(action==='deleteRow')",
     'wire context delete column')
 sub("if(action==='selectRange'){rangeSelectMode=true;rangeAnchor={r:state.active.r,c:state.active.c};toast('Начальная ячейка выбрана. Коснись конечной ячейки.');return;}",
-    "if(action==='selectRange'){hideKeyboard();rangeSelectMode=true;rangeAnchor={r:state.active.r,c:state.active.c};toast('Начальная ячейка выбрана. Коснись конечной ячейки.');return;}",
+    "if(action==='selectRange'){rangeSelectMode=true;rangeAnchor={r:state.active.r,c:state.active.c};setTimeout(hideKeyboard,20);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');return;}",
     'hide keyboard while selecting range')
 
 for required in ['id="grid"', 'function interpolateRange()', 'function insertFunction()', 'function updateProfile()', "STORE='poperechnik.sheet.v2'"]:
