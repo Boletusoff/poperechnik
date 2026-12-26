@@ -296,7 +296,7 @@ _new_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;
 if _old_timer not in _h:
     raise SystemExit('2.1.6: long-press timer source not found')
 _h = _h.replace(_old_timer, _new_timer, 1)
-_click_pattern = re.compile(r"\\$\\('gridBody'\\)\\.addEventListener\\('click',e=>\\{.*?\\}\\);")
+_click_pattern = re.compile(r"\$\('gridBody'\)\.addEventListener\('click',\s*e\s*=>\s*\{.*?\}\);", re.S)
 _click_match = _click_pattern.search(_h)
 if not _click_match:
     raise SystemExit('2.1.6: cell click handler source not found')
