@@ -442,3 +442,55 @@ if 'versionCode 52' not in _gs or "versionName '2.1.11'" not in _gs:
     raise SystemExit('2.1.11: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.11: open keypad on cell touchstart; swipe still dismisses it')
+
+
+# 2.1.12: register the missing native bridge used by the custom keypad.
+# Hide Samsung/Android IME whenever the spreadsheet keypad takes control and
+# again after the Activity resumes; spreadsheet editing remains in the HTML keypad.
+_main = root / 'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+_java = _main.read_text(encoding='utf-8')
+_old_bridge = 'webView.addJavascriptInterface(new FilesBridge(), "AndroidFiles");'
+_new_bridge = _old_bridge + '\n        webView.addJavascriptInterface(new AndroidInputBridge(), "AndroidInput");'
+if _java.count(_old_bridge) != 1:
+    raise SystemExit('2.1.12: AndroidFiles bridge registration not found uniquely')
+_java = _java.replace(_old_bridge, _new_bridge, 1)
+_bridge_class = """    private class AndroidInputBridge {
+        @JavascriptInterface public void setNumericFocused(boolean focused) {
+            runOnUiThread(() -> hideSystemKeyboard());
+        }
+    }
+
+    private void hideSystemKeyboard() {
+        if (webView == null) return;
+        android.view.inputmethod.InputMethodManager imm =
+            (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
+    }
+
+"""
+_marker = '    private class PrintBridge {'
+if _java.count(_marker) != 1:
+    raise SystemExit('2.1.12: PrintBridge insertion point not found uniquely')
+_java = _java.replace(_marker, _bridge_class + _marker, 1)
+_resume_marker = '    private class AndroidInputBridge {'
+_resume = """    @Override protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.postDelayed(() -> hideSystemKeyboard(), 180);
+    }
+
+"""
+_java = _java.replace(_resume_marker, _resume + _resume_marker, 1)
+_main.write_text(_java, encoding='utf-8')
+
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_h = _h.replace("if(window.AndroidInput)AndroidInput.setNumericFocused(true);",
+                "if(window.AndroidInput)AndroidInput.setNumericFocused(true);", 1)
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 53', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.12'", _gs)
+if 'versionCode 53' not in _gs or "versionName '2.1.12'" not in _gs:
+    raise SystemExit('2.1.12: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.12: register AndroidInput bridge and suppress system IME')
