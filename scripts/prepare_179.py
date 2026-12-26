@@ -533,3 +533,30 @@ if 'versionCode 35' not in g or "versionName '1.7.17'" not in g:
     raise SystemExit('1.7.17 Gradle metadata update failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.17: revised segment colours, I1/I2/I and S1/S2/S labels, no stray X/Y axes or ruler')
+
+
+# Version 1.7.18: enforce the rule "known = green, unknown = red" on profile edges and labels.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+
+old_lines = "let lines=line(p0,p1,'#147d58',4)+line(p0,p4,'#d94848',4)+line(p1,p2,'#d94848',4)+line(p4,p2,'#d94848',3.5);"
+new_lines = "let lines=line(p0,p1,'#147d58',4)+line(p0,p4,'#147d58',4)+line(p1,p2,'#d94848',4)+line(p4,p2,'#d94848',3.5);"
+if html.count(old_lines) != 1:
+    raise SystemExit('1.7.18: profile edge colour block not found')
+html = html.replace(old_lines, new_lines)
+
+old_h1 = "if(v.h1>0)dims+=seg(p0,p4,'H₁ = ' + fmt(v.h1) + ' м','#a32929',-1.65);"
+new_h1 = "if(v.h1>0)dims+=seg(p0,p4,'H₁ = ' + fmt(v.h1) + ' м','#147d58',-1.65);"
+if html.count(old_h1) != 1:
+    raise SystemExit('1.7.18: H1 dimension colour not found')
+html = html.replace(old_h1, new_h1)
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\s+\d+', 'versionCode 36', g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.18'", g)
+if 'versionCode 36' not in g or "versionName '1.7.18'" not in g:
+    raise SystemExit('1.7.18 Gradle metadata update failed')
+gpath.write_text(g, encoding='utf-8')
+html_path.write_text(html, encoding='utf-8')
+print('Prepared Poperechnik 1.7.18: known top I1 and left H1 are green; unknown right H2, bottom I2 and slope are red')
