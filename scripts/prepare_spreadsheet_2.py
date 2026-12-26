@@ -684,19 +684,38 @@ _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.18: removed large mode-change hints; marker remains visual mode indicator')
 
 
-# 2.1.19: preserve multi-cell selection on taps inside it and open its menu.
+# 2.1.19: preserve an existing multi-cell selection when interacting inside it.
+# Use capture-phase handlers so earlier cell handlers cannot collapse the range.
 _hpath = root / 'app/src/main/assets/www/index.html'
 _h = _hpath.read_text(encoding='utf-8')
-_old_pointer = "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;activeInput=inp;if(rangeSelectMode){if(!rangeAnchor){rangeAnchor={r,c};setRange(r,c,false);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');}else{state.active={r:rangeAnchor.r,c:rangeAnchor.c};state.range={r0:rangeAnchor.r,c0:rangeAnchor.c,r1:r,c1:c};rangeAnchor=null;rangeSelectMode=false;rangeSelectionJustCompleted=true;paintSelection();toast('Диапазон выделен. Выбери «Интерполяция» в меню.');setTimeout(()=>{rangeSelectionJustCompleted=false;openMenu();},0);}return;}pointerStartX=e.clientX;pointerStartY=e.clientY;longPressFired=false;dragging=true;if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});"
-_new_pointer = "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;activeInput=inp;if(rangeSelectMode){if(!rangeAnchor){rangeAnchor={r,c};setRange(r,c,false);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');}else{state.active={r:rangeAnchor.r,c:rangeAnchor.c};state.range={r0:rangeAnchor.r,c0:rangeAnchor.c,r1:r,c1:c};rangeAnchor=null;rangeSelectMode=false;rangeSelectionJustCompleted=true;paintSelection();toast('Диапазон выделен. Выбери «Интерполяция» в меню.');setTimeout(()=>{rangeSelectionJustCompleted=false;openMenu();},0);}return;}const b=rangeBounds(),inside=r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1,multi=b.r0!==b.r1||b.c0!==b.c1;if(!multi||!inside){if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);}pointerStartX=e.clientX;pointerStartY=e.clientY;longPressFired=false;dragging=true;clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});"
-if _h.count(_old_pointer) != 1:
-    raise SystemExit('2.1.19: pointerdown handler not found uniquely')
-_h = _h.replace(_old_pointer, _new_pointer, 1)
-_old_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;if($('contextMenu').classList.contains('open'))closeMenu();activeInput=el;if(document.activeElement!==el){try{el.focus({preventScroll:true});}catch(_){el.focus();}}showKeyboard(el);});"
-_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(suppressNextCellClick){e.preventDefault();e.stopPropagation();suppressNextCellClick=false;return;}if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;const r=+el.dataset.r,c=+el.dataset.c,b=rangeBounds(),multi=b.r0!==b.r1||b.c0!==b.c1,inside=r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1;if(multi&&inside){e.preventDefault();e.stopPropagation();hideKeyboard();openMenu();return;}if($('contextMenu').classList.contains('open'))closeMenu();activeInput=el;if(document.activeElement!==el){try{el.focus({preventScroll:true});}catch(_){el.focus();}}showKeyboard(el);});"
-if _h.count(_old_click) != 1:
-    raise SystemExit('2.1.19: click handler not found uniquely')
-_h = _h.replace(_old_click, _new_click, 1)
+_range_menu_js = r"""
+let rangeMenuPress=false,rangeMenuLong=false,rangeMenuTimer=null;
+const rangeMenuGrid=$('gridBody');
+rangeMenuGrid.addEventListener('pointerdown',e=>{
+  const cell=e.target.closest('input[data-r]');if(!cell)return;
+  const r=+cell.dataset.r,c=+cell.dataset.c,b=rangeBounds();
+  const multi=b.r0!==b.r1||b.c0!==b.c1;
+  const inside=r>=b.r0&&r<=b.r1&&c>=b.c0&&c<=b.c1;
+  if(!multi||!inside)return;
+  e.stopImmediatePropagation();
+  rangeMenuPress=true;rangeMenuLong=false;
+  clearTimeout(rangeMenuTimer);
+  rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;rangeMenuLong=true;hideKeyboard();openMenu();},560);
+},true);
+rangeMenuGrid.addEventListener('click',e=>{
+  if(!rangeMenuPress)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;
+  if(!rangeMenuLong){hideKeyboard();openMenu();}
+  rangeMenuPress=false;rangeMenuLong=false;
+},true);
+rangeMenuGrid.addEventListener('pointercancel',()=>{
+  clearTimeout(rangeMenuTimer);rangeMenuTimer=null;rangeMenuPress=false;rangeMenuLong=false;
+},true);
+"""
+if _h.count('</script>') != 1:
+    raise SystemExit('2.1.19: expected one closing script tag')
+_h = _h.replace('</script>', _range_menu_js + '\n</script>', 1)
 _hpath.write_text(_h, encoding='utf-8')
 _g = root / 'app/build.gradle'
 _gs = _g.read_text(encoding='utf-8')
@@ -705,4 +724,4 @@ _gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.19'", _gs)
 if 'versionCode 60' not in _gs or "versionName '2.1.19'" not in _gs:
     raise SystemExit('2.1.19: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
-print('Prepared Poperechnik 2.1.19: preserve selected ranges and open context menu on tap')
+print('Prepared Poperechnik 2.1.19: preserve selected ranges and open context menu on tap/long press')
