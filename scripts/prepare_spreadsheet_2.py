@@ -641,3 +641,24 @@ _gs=re.sub("versionName[ ]+'[^']+'","versionName '2.1.16'",_gs)
 if 'versionCode 57' not in _gs or "versionName '2.1.16'" not in _gs: raise SystemExit('2.1.16: Gradle version update failed')
 _g.write_text(_gs,encoding='utf-8')
 print('Prepared Poperechnik 2.1.16: full-screen cross-section preview')
+
+
+# 2.1.17: whenever the user selects a different cell, reset the fill handle
+# to its default green selection mode. Cycling the marker remains local to the
+# current selection; it must not leak into a newly selected cell.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_range = "function setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}paintSelection();updateProfile();if(!extend){const v=get(r,c);$('formulaInput').value=v;}}"
+_new_range = "function setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{if(state.active.r!==r||state.active.c!==c)fillMode=0;state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}paintSelection();updateProfile();if(!extend){const v=get(r,c);$('formulaInput').value=v;}}"
+if _h.count(_old_range) != 1:
+    raise SystemExit('2.1.17: setRange function not found uniquely')
+_h = _h.replace(_old_range, _new_range, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 58', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.17'", _gs)
+if 'versionCode 58' not in _gs or "versionName '2.1.17'" not in _gs:
+    raise SystemExit('2.1.17: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.17: reset marker mode to green when selecting a different cell')
