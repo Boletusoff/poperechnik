@@ -98,5 +98,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-release-apk
-          path: source/android-poperechnik/app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
