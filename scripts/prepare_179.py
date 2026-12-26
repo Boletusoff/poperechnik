@@ -49,6 +49,7 @@ sub('<svg id="plot" viewBox="0 0 720 440"', '<svg id="plot" preserveAspectRatio=
 sub("while(width>160){step/=2;width=step*px;}while(width<70){step*=2;width=step*px;}",
     "while(width>155){step/=2;width=step*px;}while(width<75){step*=2;width=step*px;}", "ruler sizing")
 
+sub('input data-anchor-y type="text" inputmode="decimal"', 'input data-anchor-y type="text" inputmode="text" autocomplete="off" spellcheck="false"', 'signed interpolation anchor values')
 if 'type="number"' in s: raise SystemExit('number input remains')
 p.write_text(s, encoding='utf-8')
 
