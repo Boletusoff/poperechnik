@@ -129,3 +129,5 @@ jobs:
 # 2.1.20 build trigger: rebuild the APK with source/destination drag indicators.
 
 # 2.1.21 build trigger: rebuild after correcting Gradle version sequencing.
+
+# Rebuild after correcting JavaScript patch scope in the prepared WebView page.
