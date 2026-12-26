@@ -726,3 +726,44 @@ if 'versionCode 60' not in _gs or "versionName '2.1.19'" not in _gs:
     raise SystemExit('2.1.19: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.19: preserve selected ranges and open context menu on tap/long press')
+
+
+# 2.1.20: show source and destination ranges during copy/move drags.
+# This is a visual-only wrapper around the existing selection painter.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_drag_preview_css = """
+#gridBody td.drag-source{background-color:rgba(25,118,210,.13)!important;box-shadow:inset 0 0 0 2px #1976d2!important;position:relative;z-index:1}
+#gridBody td.drag-destination{background-color:rgba(239,145,35,.18)!important;box-shadow:inset 0 0 0 2px #ef9123!important;position:relative;z-index:2}
+#gridBody td.drag-source.drag-destination{background-color:rgba(155,105,190,.18)!important;box-shadow:inset 0 0 0 2px #8e5bb5, inset 0 0 0 4px #1976d2!important}
+"""
+if _h.count('</style>') != 1:
+    raise SystemExit('2.1.20: expected one style closing tag')
+_h = _h.replace('</style>', _drag_preview_css + '\n</style>', 1)
+_drag_preview_js = r"""
+const __paintSelectionWithDragPreview = paintSelection;
+paintSelection = function(){
+  __paintSelectionWithDragPreview();
+  const drag = fillDrag && (fillDrag.mode===1 || fillDrag.mode===2) ? fillDrag : null;
+  const cells = document.querySelectorAll('#gridBody td[data-r][data-c]');
+  cells.forEach(td=>{
+    const r=+td.dataset.r,c=+td.dataset.c;
+    const src=!!drag && r>=drag.src.r0&&r<=drag.src.r1&&c>=drag.src.c0&&c<=drag.src.c1;
+    const dst=!!drag && r>=drag.dest.r0&&r<=drag.dest.r1&&c>=drag.dest.c0&&c<=drag.dest.c1;
+    td.classList.toggle('drag-source',src);
+    td.classList.toggle('drag-destination',dst);
+  });
+};
+"""
+if _h.count('</script>') != 1:
+    raise SystemExit('2.1.20: expected one script closing tag')
+_h = _h.replace('</script>', _drag_preview_js + '\n</script>', 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 61', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.20'", _gs)
+if 'versionCode 61' not in _gs or "versionName '2.1.20'" not in _gs:
+    raise SystemExit('2.1.20: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.20: blue source and orange destination range indicators')
