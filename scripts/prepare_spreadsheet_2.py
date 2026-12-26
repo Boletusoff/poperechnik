@@ -65,6 +65,7 @@ sub('<button data-key="1">',
 sub("const el=activeInput,key=btn.dataset.key;let a=el.selectionStart??el.value.length",
     "let el=activeInput;if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}if(!el)return;const key=btn.dataset.key;if(key==='hide'){hideKeyboard();return;}let a=el.selectionStart??el.value.length",
     'keyboard hide action and recover live cell after rerender')
+sub("if(!btn||!activeInput)return;let el=activeInput;","if(!btn)return;let el=activeInput;",'allow keyboard target recovery when active reference is empty')
 sub("$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});",
     "$('gridBody').addEventListener('touchcancel',()=>{clearTimeout(longPressTimer);longPressTimer=null;dragging=false;});\nlet pinchStartDistance=0,pinchStartZoom=1,currentGridZoom=1;\nconst gridScroll=$('gridBody').closest('.grid-scroll');\nconst touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);\ngridScroll.addEventListener('touchstart',e=>{if(e.touches.length===2){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;pinchStartDistance=touchDistance(e.touches);pinchStartZoom=currentGridZoom;}},{passive:true});\ngridScroll.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchStartDistance>0){e.preventDefault();const next=Math.max(.65,Math.min(1.6,pinchStartZoom*touchDistance(e.touches)/pinchStartDistance));currentGridZoom=Math.round(next*100)/100;$('grid').style.setProperty('--grid-zoom',String(currentGridZoom));}},{passive:false});\nconst finishPinch=()=>{pinchStartDistance=0;};gridScroll.addEventListener('touchend',finishPinch,{passive:true});gridScroll.addEventListener('touchcancel',finishPinch,{passive:true});",
     'two finger pinch zoom')
@@ -804,4 +805,6 @@ if "stationplus" not in _final_html or "querySelector(" not in _final_html:
     raise SystemExit('2.1.23: keypad sign-toggle recovery selector missing')
 if "if(!el||!el.isConnected){el=cellInput(state.active.r,state.active.c);activeInput=el;}" not in _final_html:
     raise SystemExit('2.1.23: keypad live-cell recovery missing')
+if "if(!btn)return;let el=activeInput;" not in _final_html:
+    raise SystemExit('2.1.23: keypad empty-target recovery missing')
 print('Prepared Poperechnik 2.1.23: keypad sign-toggle recovery and live-cell rebinding')
