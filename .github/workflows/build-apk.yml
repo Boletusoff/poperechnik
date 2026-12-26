@@ -131,3 +131,5 @@ jobs:
 # 2.1.21 build trigger: rebuild after correcting Gradle version sequencing.
 
 # Rebuild after correcting JavaScript patch scope in the prepared WebView page.
+
+# Rebuild release after browser-level interaction verification; version 2.1.22.
