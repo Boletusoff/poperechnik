@@ -832,9 +832,10 @@ _replace_once(
 )
 _replace_once(
     '.keyboard.open{display:grid}.keyboard button.kb-hide{',
-    '.keyboard.open{display:grid}.kb-toolbar{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}.kb-toolbar button{height:30px;font-size:13px}.kb-toolbar span{font-size:12px;color:#425b68;white-space:nowrap}.kb-advanced{display:none;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.kb-advanced button{height:42px;font-size:17px}.keyboard.math-open>button{display:none}.keyboard.math-open>button.kb-hide{display:block;grid-column:1/-1;height:30px;font-size:13px}.keyboard.math-open .kb-advanced{display:grid}.keyboard button.kb-hide{',
+    '.keyboard.open{display:grid}.kb-toolbar{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}.keyboard .kb-toolbar button{height:30px;font-size:13px}.kb-toolbar span{font-size:12px;color:#425b68;white-space:nowrap}.kb-advanced{display:none;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.keyboard .kb-advanced button{height:42px;font-size:17px}.keyboard.math-open>button{display:none}.keyboard.math-open>button.kb-hide{display:block;grid-column:1/-1;height:30px;font-size:13px}.keyboard.math-open .kb-advanced{display:grid}.keyboard button.kb-hide{',
     'advanced keyboard styles'
 )
+_replace_once('body.kb-open{padding-bottom:calc(265px + env(safe-area-inset-bottom))}', 'body.kb-open{padding-bottom:calc(315px + env(safe-area-inset-bottom))}', 'reserve space for expanded keypad')
 _replace_once(
     "else if(key==='done'){save();$('keyboard').classList.remove('open');document.body.classList.remove('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(false);activeInput=el;return;}",
     "else if(key==='done'){const r=+el.dataset.r+1,c=+el.dataset.c;if(r>=state.rows.length)state.rows.push({});setActive(r,c,true);const next=cellInput(r,c);if(next){activeInput=next;showKeyboard(next);}save();return;}",
