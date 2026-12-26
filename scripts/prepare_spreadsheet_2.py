@@ -421,3 +421,24 @@ if 'versionCode 51' not in _gs or "versionName '2.1.10'" not in _gs:
     raise SystemExit('2.1.10: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.10: reset stale swipe suppression and restore cell focus on tap')
+
+
+# 2.1.11: activate the custom keypad from the native touchstart path.
+# Android WebView can fail to deliver a reliable follow-up click/focus after scrolling;
+# a real touch on a cell opens the keypad immediately, while touchmove still dismisses it.
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;},{passive:true});"
+_new_touch = "$('gridBody').addEventListener('touchstart',e=>{if(e.touches.length!==1)return;suppressNextCellClick=false;touchDidMove=false;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;const cell=e.target.closest('input[data-r]');if(cell&&!rangeSelectMode&&!rangeSelectionJustCompleted){activeInput=cell;if(document.activeElement!==cell){try{cell.focus({preventScroll:true});}catch(_){cell.focus();}}showKeyboard(cell);}},{passive:true});"
+if _h.count(_old_touch) != 1:
+    raise SystemExit('2.1.11: touchstart handler not found uniquely')
+_h = _h.replace(_old_touch, _new_touch, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 52', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.11'", _gs)
+if 'versionCode 52' not in _gs or "versionName '2.1.11'" not in _gs:
+    raise SystemExit('2.1.11: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.11: open keypad on cell touchstart; swipe still dismisses it')
