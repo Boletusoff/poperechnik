@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "Poperechnik_Android_Project_v2.2.0_FIXED.zip"
-      - ".github/workflows/build-2.2.0.yml"
 
 permissions:
   contents: write
