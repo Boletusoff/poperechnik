@@ -130,6 +130,36 @@ sub("if(action==='selectRange'){rangeSelectMode=true;rangeAnchor={r:state.active
     "if(action==='selectRange'){rangeSelectMode=true;rangeAnchor={r:state.active.r,c:state.active.c};setTimeout(hideKeyboard,20);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');return;}",
     'hide keyboard while selecting range')
 
+
+# Reliability pass after real-device feedback.
+sub("header{background:#142b3b;color:#fff;padding:13px 15px 11px;position:sticky;top:0;z-index:30}h1",
+    "header{background:#142b3b;color:#fff;padding:13px 15px 11px;position:relative;top:auto;z-index:30}h1",
+    'release header from sticky stacking')
+sub(".topbar{display:flex;gap:7px;flex-wrap:wrap;padding:9px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:64px;z-index:25}",
+    ".topbar{display:flex;gap:7px;flex-wrap:wrap;padding:9px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}",
+    'pin save toolbar to top')
+sub(".context{display:none;position:fixed;left:10px;right:10px;bottom:calc(255px + env(safe-area-inset-bottom));max-height:42vh;overflow-y:auto;z-index:60;",
+    ".context{display:none;position:fixed;left:10px;right:10px;top:8px;bottom:12px;max-height:none;overflow-y:auto;overscroll-behavior:contain;z-index:60;",
+    'make context menu fit short and landscape screens')
+sub("function openMenu(){restoreKeyboardAfterMenu=$('keyboard').classList.contains('open');",
+    "function openMenu(){restoreKeyboardAfterMenu=$('keyboard').classList.contains('open');if(restoreKeyboardAfterMenu)hideKeyboard();",
+    'hide keyboard while context menu is open')
+sub("const action=btn.dataset.action,b=rangeBounds(),coords=selectedCoords();closeMenu();if(action==='close')return;",
+    "const action=btn.dataset.action,b=rangeBounds(),coords=selectedCoords();if(action!=='close')restoreKeyboardAfterMenu=false;closeMenu();if(action==='close')return;",
+    'do not reopen keyboard over selected menu action')
+sub("let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false,pointerStartX=0,pointerStartY=0,rangeSelectMode=false,rangeAnchor=null;",
+    "let activeInput=null,dragging=false,longPressTimer=null,longPressFired=false,pointerStartX=0,pointerStartY=0,rangeSelectMode=false,rangeAnchor=null,rangeSelectionJustCompleted=false;",
+    'guard range selection focus events')
+sub("$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;activeInput=inp;if(rangeSelectMode){if(!rangeAnchor){rangeAnchor={r,c};setRange(r,c,false);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');}else{state.active={r:rangeAnchor.r,c:rangeAnchor.c};state.range={r0:rangeAnchor.r,c0:rangeAnchor.c,r1:r,c1:c};rangeAnchor=null;rangeSelectMode=false;paintSelection();toast('Диапазон выделен. Длительно нажми на выделение для операций.');}return;}pointerStartX=e.clientX;pointerStartY=e.clientY;longPressFired=false;dragging=true;if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});",
+    "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;activeInput=inp;if(rangeSelectMode){if(!rangeAnchor){rangeAnchor={r,c};setRange(r,c,false);toast('Начальная ячейка выбрана. Коснись конечной ячейки.');}else{state.active={r:rangeAnchor.r,c:rangeAnchor.c};state.range={r0:rangeAnchor.r,c0:rangeAnchor.c,r1:r,c1:c};rangeAnchor=null;rangeSelectMode=false;rangeSelectionJustCompleted=true;paintSelection();toast('Диапазон выделен. Выбери «Интерполяция» в меню.');setTimeout(()=>{rangeSelectionJustCompleted=false;openMenu();},0);}return;}pointerStartX=e.clientX;pointerStartY=e.clientY;longPressFired=false;dragging=true;if(e.shiftKey)setRange(r,c,true);else setRange(r,c,false);clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);});",
+    'complete range selection and open actions immediately')
+sub("$('gridBody').addEventListener('focusin',e=>{const el=e.target.closest('input[data-r]');if(!el)return;snapshot();",
+    "$('gridBody').addEventListener('focusin',e=>{const el=e.target.closest('input[data-r]');if(!el||rangeSelectMode||rangeSelectionJustCompleted)return;snapshot();",
+    'prevent focus from breaking range selection')
+sub("$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;activeInput=el;showKeyboard(el);});",
+    "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});",
+    'keep range selection from reopening keyboard')
+
 for required in ['id="grid"', 'function interpolateRange()', 'function insertFunction()', 'function updateProfile()', "STORE='poperechnik.sheet.v2'"]:
     if required not in html:
         raise SystemExit('Spreadsheet source validation failed: ' + required)
@@ -138,9 +168,9 @@ target = root / 'app/src/main/assets/www/index.html'
 target.write_text(html, encoding='utf-8')
 gradle = root / 'app/build.gradle'
 g = gradle.read_text(encoding='utf-8')
-g = re.sub('versionCode[ ]+[0-9]+', 'versionCode 40', g)
-g = re.sub("versionName[ ]+'[^']+'", "versionName '2.0.1'", g)
-if 'versionCode 40' not in g or "versionName '2.0.1'" not in g:
+g = re.sub('versionCode[ ]+[0-9]+', 'versionCode 41', g)
+g = re.sub("versionName[ ]+'[^']+'", "versionName '2.0.2'", g)
+if 'versionCode 41' not in g or "versionName '2.0.2'" not in g:
     raise SystemExit('Gradle metadata update failed')
 gradle.write_text(g, encoding='utf-8')
-print('Prepared Poperechnik 2.0.1 unified spreadsheet UI')
+print('Prepared Poperechnik 2.0.2 unified spreadsheet UI')
