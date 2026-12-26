@@ -459,3 +459,77 @@ if 'versionCode 34' not in g or "versionName '1.7.16'" not in g:
     raise SystemExit('1.7.16 Gradle version update failed')
 gpath.write_text(g, encoding='utf-8')
 print('Prepared Poperechnik 1.7.16: sign-toggle key displays ±; picket fields continue to display +')
+
+
+# Version 1.7.17: redraw the cross-section with clear segment colours, lengths and areas.
+html_path = root / 'app/src/main/assets/www/index.html'
+html = html_path.read_text(encoding='utf-8')
+bt = chr(96)
+
+old_metric = '<div class="metric"><small>Длина откоса</small><strong id="O">—</strong></div>'
+new_metric = old_metric + '\n<div class="metric"><small>Общая длина I = I₁ + I₂</small><strong id="I">—</strong></div>'
+if html.count(old_metric) != 1:
+    raise SystemExit('1.7.17: results metric insertion point missing')
+html = html.replace(old_metric, new_metric)
+
+old_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2;"
+new_calc = "const S1=b*(h1+h2)/2,S2=X>0?.5*h2*X:0,S=S1+S2,I1=L,I2=Math.hypot(b,h1-h2-d1),I=I1+I2;"
+if html.count(old_calc) != 1:
+    raise SystemExit('1.7.17: calculation formula insertion point missing')
+html = html.replace(old_calc, new_calc)
+html = html.replace("$('S').textContent=fmt(S);", "$('S').textContent=fmt(S);$('I').textContent=fmt(I);")
+html = html.replace("draw({L,i1,h1,i2,m,b,d1,d2,h2,X,delta,O,S1,S2,S});", "draw({L,i1,h1,i2,m,b,d1,d2,h2,X,delta,O,S1,S2,S,I1,I2,I});")
+
+html = html.replace('<p class="hint">Масштабная линейка автоматически изменяется при увеличении и уменьшении чертежа. Перемещение — одним пальцем, масштабирование — двумя пальцами.</p>', '')
+old_transform = ("function applyPlotTransform(){const g=$('plotViewport');if(g)g.setAttribute('transform'," + bt +
+ "translate(§{plotPanX} §{plotPanY}) scale(§{plotZoom})" + bt + ");updatePlotRuler();}").replace('§','$')
+new_transform = old_transform.replace(';updatePlotRuler();',';')
+if html.count(old_transform) != 1:
+    raise SystemExit('1.7.17: plot transform/ruler function missing')
+html = html.replace(old_transform, new_transform)
+
+old_grid = "let grid=line([xmin*.6,0],[xmax*.9,0],'#c9d6df',1.2,'5 5')+line([0,ymin*.6],[0,ymax*.9],'#c9d6df',1.2,'5 5');"
+if html.count(old_grid) != 1:
+    raise SystemExit('1.7.17: plot axes/grid expression missing')
+html = html.replace(old_grid, "let grid='';")
+
+old_lines = "let lines=line(p0,p1,'#147d58',4)+line(p0,p4,'#147d58',4)+line(p1,p2,'#147d58',4)+line(p4,p2,'#147d58',3.5);\n if(valid)lines+=line(p1,p3,'#d94848',4)+line(p2,p3,'#d94848',3.5);"
+new_lines = "let lines=line(p0,p1,'#147d58',4)+line(p0,p4,'#d94848',4)+line(p1,p2,'#d94848',4)+line(p4,p2,'#d94848',3.5);\n if(valid)lines+=line(p1,p3,'#d94848',4)+line(p2,p3,'#d94848',3.5);"
+if html.count(old_lines) != 1:
+    raise SystemExit('1.7.17: profile segment colour block missing')
+html = html.replace(old_lines, new_lines)
+
+start = html.find(" let dims='';")
+end = html.find(" const dot=p=>", start)
+if start < 0 or end < 0 or html.count(" let dims='';") != 1:
+    raise SystemExit('1.7.17: dimension and area labels block missing')
+new_dims = """ let dims='';
+ if(v.I1>0)dims+=seg(p0,p1,§I₁ = § + fmt(v.I1) + § м§,'#147d58',1.55);
+ if(v.h1>0)dims+=seg(p0,p4,§H₁ = § + fmt(v.h1) + § м§,'#a32929',-1.65);
+ if(v.h2>0)dims+=seg(p1,p2,§H₂ = § + fmt(v.h2) + § м§,'#a32929',1.65);
+ if(v.I2>0)dims+=seg(p4,p2,§I₂ = § + fmt(v.I2) + § м§,'#a32929',1.55);
+ if(valid&&v.O>0)dims+=seg(p1,p3,§O = § + fmt(v.O) + § м§,'#a32929',1.35);
+ if(v.S1>0)dims+=area([p0,p1,p2,p4],§S₁ = § + fmt(v.S1) + § м²§,'#147d58');
+ if(valid&&v.S2>0)dims+=area([p1,p2,p3],§S₂ = § + fmt(v.S2) + § м²§,'#a32929');
+""".replace('§', "'")
+html = html[:start] + new_dims + html[end:]
+
+old_svg = "svg.innerHTML=" + bt + "<g id=\"plotViewport\">§{grid}§{fills}§{lines}§{marks}§{dims}</g><g id=\"plotRuler\" aria-label=\"Масштабная линейка\"></g>" + bt + ";"
+old_svg = old_svg.replace('§','$')
+new_svg = "svg.innerHTML=" + bt + "<g id=\"plotViewport\">§{grid}§{fills}§{lines}§{marks}§{dims}</g>" + bt + ";"
+new_svg = new_svg.replace('§','$')
+if html.count(old_svg) != 1:
+    raise SystemExit('1.7.17: SVG composition block missing')
+html = html.replace(old_svg, new_svg)
+
+html = html.replace('const W=PW,H=PH,pad=56,', 'const W=PW,H=PH,pad=76,')
+html_path.write_text(html, encoding='utf-8')
+
+gpath = root / 'app/build.gradle'
+g = gpath.read_text(encoding='utf-8')
+g = re.sub(r'versionCode\\s+\\d+', 'versionCode 35', g)
+g = re.sub(r"versionName\\s+'[^']+'", "versionName '1.7.17'", g)
+if 'versionCode 35' not in g or "versionName '1.7.17'" not in g:
+    raise SystemExit('1.7.17 Gradle metadata update failed')
+gpath.write_text(g, encoding='utf-8')
+print('Prepared Poperechnik 1.7.17: revised segment colours, I1/I2/I and S1/S2/S labels, no stray X/Y axes or ruler')
