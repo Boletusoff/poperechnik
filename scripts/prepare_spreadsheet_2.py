@@ -286,3 +286,27 @@ print('Prepared Poperechnik 2.1.5 picket notation')
 # 2.1.5: ensure the picket-format revision is built by the push workflow.
 
 # 2.1.5: rebuild after formatter escaping correction.
+
+
+# 2.1.6: separate a normal tap (keyboard) from a deliberate long press (context menu).
+_hpath = root / 'app/src/main/assets/www/index.html'
+_h = _hpath.read_text(encoding='utf-8')
+_old_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},560);"
+_new_timer = "longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;openMenu();},850);"
+if _old_timer not in _h:
+    raise SystemExit('2.1.6: long-press timer source not found')
+_h = _h.replace(_old_timer, _new_timer, 1)
+_old_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});"
+_new_click = "$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r]');if(!el)return;if(longPressFired){e.preventDefault();e.stopPropagation();longPressFired=false;return;}if(rangeSelectionJustCompleted){rangeSelectionJustCompleted=false;return;}if(rangeSelectMode)return;activeInput=el;showKeyboard(el);});"
+if _old_click not in _h:
+    raise SystemExit('2.1.6: cell click handler source not found')
+_h = _h.replace(_old_click, _new_click, 1)
+_hpath.write_text(_h, encoding='utf-8')
+_g = root / 'app/build.gradle'
+_gs = _g.read_text(encoding='utf-8')
+_gs = re.sub('versionCode[ ]+[0-9]+', 'versionCode 47', _gs)
+_gs = re.sub("versionName[ ]+'[^']+'", "versionName '2.1.6'", _gs)
+if 'versionCode 47' not in _gs or "versionName '2.1.6'" not in _gs:
+    raise SystemExit('2.1.6: Gradle version update failed')
+_g.write_text(_gs, encoding='utf-8')
+print('Prepared Poperechnik 2.1.6 tap/long-press separation')
