@@ -528,7 +528,7 @@ html_path.write_text(html, encoding='utf-8')
 gpath = root / 'app/build.gradle'
 g = gpath.read_text(encoding='utf-8')
 g = re.sub(r'versionCode\s+\d+', 'versionCode 35', g)
-g = re.sub(r"versionName\\s+'[^']+'", "versionName '1.7.17'", g)
+g = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.17'", g)
 if 'versionCode 35' not in g or "versionName '1.7.17'" not in g:
     raise SystemExit('1.7.17 Gradle metadata update failed')
 gpath.write_text(g, encoding='utf-8')
