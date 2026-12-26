@@ -215,7 +215,7 @@ if _old_css not in _h:
     raise SystemExit('2.1.2: current compact context CSS not found')
 _h = _h.replace(_old_css, _new_css, 1)
 _start = _h.index("function openMenu(){")
-_end = _h.index("\\n", _start)
+_end = _h.index("\n", _start)
 _new_fn = """function openMenu(){const b=rangeBounds();$('contextTitle').textContent='Выделено: '+address(b.r0,b.c0)+':'+address(b.r1,b.c1);const panel=$('contextMenu');panel.classList.add('open');panel.style.top='8px';panel.style.right='8px';panel.style.left='auto';panel.style.bottom='auto';const keyboardOpen=$('keyboard').classList.contains('open');const available=Math.max(120,window.innerHeight-(keyboardOpen?270:16));panel.style.maxHeight=available+'px';}"""
 _h = _h[:_start] + _new_fn + _h[_end:]
 _hpath.write_text(_h, encoding='utf-8')
