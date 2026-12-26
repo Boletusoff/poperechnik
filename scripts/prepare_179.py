@@ -74,12 +74,12 @@ html = html.replace('inputmode="text"', 'inputmode="decimal"')
 if 'inputmode="text"' in html:
     raise SystemExit('Full text keyboard setting remains')
 html = html.replace(
-    '<div class="footer">Расчёты выполняются на устройстве</div>\\n</main>\\n<script>',
-    '<div class="footer">Расчёты выполняются на устройстве</div>\\n</main>\\n<button id="numericSignToggle" type="button" aria-label="Поставить или убрать минус" title="Поставить или убрать минус">±</button>\\n<script>'
+    '<div class="footer">Расчёты выполняются на устройстве</div>\n</main>\n<script>',
+    '<div class="footer">Расчёты выполняются на устройстве</div>\n</main>\n<button id="numericSignToggle" type="button" aria-label="Поставить или убрать минус" title="Поставить или убрать минус">±</button>\n<script>'
 )
 html = html.replace(
     '.footer{text-align:center;color:#83939d;font-size:11px;padding:10px}',
-    '.footer{text-align:center;color:#83939d;font-size:11px;padding:10px}\\n#numericSignToggle{display:none;position:fixed;top:10px;right:10px;z-index:1000;width:44px;height:44px;border:0;border-radius:50%;background:#142b3b;color:#fff;font:700 22px Arial,sans-serif;box-shadow:0 2px 8px #0003;touch-action:manipulation}#numericSignToggle.show{display:block}'
+    '.footer{text-align:center;color:#83939d;font-size:11px;padding:10px}\n#numericSignToggle{display:none;position:fixed;top:10px;right:10px;z-index:1000;width:44px;height:44px;border:0;border-radius:50%;background:#142b3b;color:#fff;font:700 22px Arial,sans-serif;box-shadow:0 2px 8px #0003;touch-action:manipulation}#numericSignToggle.show{display:block}'
 )
 needle = "const val=id=>{const x=parseNumeric($(id).value);return Number.isFinite(x)?x:0};"
 logic = needle + """
@@ -100,8 +100,8 @@ if 'numericSignToggle' not in html or 'cleanNumericText' not in html:
 html_path.write_text(html, encoding='utf-8')
 gradle_path = root / 'app/build.gradle'
 gradle = gradle_path.read_text(encoding='utf-8')
-gradle = re.sub(r'versionCode\\s+\\d+', 'versionCode 28', gradle)
-gradle = re.sub(r"versionName\\s+'[^']+'", "versionName '1.7.10'", gradle)
+gradle = re.sub(r'versionCode\s+\d+', 'versionCode 28', gradle)
+gradle = re.sub(r"versionName\s+'[^']+'", "versionName '1.7.10'", gradle)
 if 'versionCode 28' not in gradle or "versionName '1.7.10'" not in gradle:
     raise SystemExit('Version 1.7.10 metadata validation failed')
 gradle_path.write_text(gradle, encoding='utf-8')
