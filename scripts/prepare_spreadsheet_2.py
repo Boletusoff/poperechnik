@@ -8,6 +8,54 @@ def sub(old,new,name):
     n=html.count(old)
     if n!=1: raise SystemExit(f'{name}: expected one source match, found {n}')
     html=html.replace(old,new)
+old_cols="""const defaultColumns=[
+ {id:'pk',name:'ПК+',type:'station',width:126},
+ {id:'th',name:'Толщина, м',type:'number',width:130},
+ {id:'wl',name:'Ширина слева, м',type:'number',width:140},
+ {id:'wr',name:'Ширина справа, м',type:'number',width:145},
+ {id:'z0',name:'Отметка оси, м',type:'number',width:135},
+ {id:'zl',name:'Отметка слева, м',type:'number',width:140},
+ {id:'zr',name:'Отметка справа, м',type:'number',width:145},
+ {id:'it',name:'Уклон верха, ‰',type:'number',width:135},
+ {id:'ib',name:'Уклон низа, ‰',type:'number',width:135}
+];"""
+new_cols="""const defaultColumns=[
+ {id:'pk',name:'ПК+',type:'station',width:126},
+ {id:'L',name:'L — длина верха, м',type:'number',width:145},
+ {id:'i1',name:'i₁ — уклон верха, ‰',type:'number',width:150},
+ {id:'h1',name:'h₁ — толщина слоя, м',type:'number',width:150},
+ {id:'i2',name:'i₂ — уклон низа, ‰',type:'number',width:150},
+ {id:'m',name:'m — заложение откоса',type:'number',width:150},
+ {id:'th',name:'Толщина дорожной одежды, м',type:'number',width:165},
+ {id:'wl',name:'Ширина слева, м',type:'number',width:140},
+ {id:'wr',name:'Ширина справа, м',type:'number',width:145},
+ {id:'itL',name:'Уклон верха слева, ‰',type:'number',width:155},
+ {id:'itR',name:'Уклон верха справа, ‰',type:'number',width:155},
+ {id:'zl',name:'Отметка слева, м',type:'number',width:140},
+ {id:'z0',name:'Отметка оси, м',type:'number',width:135},
+ {id:'zr',name:'Отметка справа, м',type:'number',width:145},
+ {id:'ml',name:'Заложение слева',type:'number',width:140},
+ {id:'mr',name:'Заложение справа',type:'number',width:145},
+ {id:'ibL',name:'Уклон низа слева, ‰',type:'number',width:155},
+ {id:'ibR',name:'Уклон низа справа, ‰',type:'number',width:155},
+ {id:'areaL',name:'Площадь слева, м²',type:'number',width:145},
+ {id:'areaR',name:'Площадь справа, м²',type:'number',width:145},
+ {id:'area',name:'Общая площадь, м²',type:'number',width:155},
+ {id:'dist',name:'Расстояние, м',type:'number',width:130},
+ {id:'vol',name:'Объём, м³',type:'number',width:125}
+];"""
+sub(old_cols,new_cols,'default columns')
+sub("function setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}render();}",
+    "function paintSelection(){document.querySelectorAll('#gridBody td.selected,#gridBody td.active').forEach(td=>td.classList.remove('selected','active'));const b=rangeBounds();for(let r=b.r0;r<=b.r1;r++)for(let c=b.c0;c<=b.c1;c++){const td=$('gridBody').querySelector('td[data-r=\"'+r+'\"][data-c=\"'+c+'\"]');if(td)td.classList.add('selected');}const active=$('gridBody').querySelector('td[data-r=\"'+state.active.r+'\"][data-c=\"'+state.active.c+'\"]');if(active)active.classList.add('active');$('cellAddress').textContent=address(state.active.r,state.active.c);$('selectionInfo').textContent=selectionLabel();}\nfunction setRange(r,c,extend=false){if(extend){state.range.r1=r;state.range.c1=c;}else{state.active={r,c};state.range={r0:r,c0:c,r1:r,c1:c};}paintSelection();if(!extend)$('formulaInput').value=get(r,c);}",'selection rendering')
+sub("function showKeyboard(el){$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
+    "function showKeyboard(el){const sign=$('keyboard').querySelector('[data-key=\"sign\"]');const station=state.columns[+el.dataset.c]?.type==='station';sign.dataset.key=station?'stationplus':'sign';sign.textContent=station?'+':'±';$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",'station plus key')
+sub("}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='decimal')",
+    "}else if(key==='sign'){if(v.startsWith('-'))v=v.slice(1);else v='-'+v;}else if(key==='stationplus'){if(!v.includes('+')&&v.length)v=v.slice(0,a)+'+'+v.slice(b);}else if(key==='decimal')",'station plus insertion')
+def sub(old,new,name):
+    global html
+    n=html.count(old)
+    if n!=1: raise SystemExit(f'{name}: expected one source match, found {n}')
+    html=html.replace(old,new)
 
 old_cols="""const defaultColumns=[
  {id:'pk',name:'ПК+',type:'station',width:126},
