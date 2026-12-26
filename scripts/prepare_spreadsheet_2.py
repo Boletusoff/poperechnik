@@ -282,3 +282,5 @@ if 'versionCode 46' not in _gs or "versionName '2.1.5'" not in _gs:
     raise SystemExit('2.1.5: Gradle version update failed')
 _g.write_text(_gs, encoding='utf-8')
 print('Prepared Poperechnik 2.1.5 picket notation')
+
+# 2.1.5: ensure the picket-format revision is built by the push workflow.
