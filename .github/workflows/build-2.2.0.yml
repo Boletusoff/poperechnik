@@ -98,8 +98,8 @@ jobs:
               # The replacement keypad intentionally has no second page. The old
               # setKeyboardPage() dereferenced kbPageTwo before showKeyboard() could
               # add the .open class, aborting every attempt to display the keypad.
-              old_page = "function setKeyboardPage(page){keyboardPage=page===2?2:1;$('kbPageOne').hidden=keyboardPage!==1;$('kbPageTwo').hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key=\\"page-toggle\\"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"
-              new_page = "function setKeyboardPage(page){keyboardPage=page===2?2:1;const p1=$('kbPageOne'),p2=$('kbPageTwo');if(p1)p1.hidden=keyboardPage!==1;if(p2)p2.hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key=\\"page-toggle\\"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"
+              old_page = """function setKeyboardPage(page){keyboardPage=page===2?2:1;$('kbPageOne').hidden=keyboardPage!==1;$('kbPageTwo').hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key="page-toggle"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"""
+              new_page = """function setKeyboardPage(page){keyboardPage=page===2?2:1;const p1=$('kbPageOne'),p2=$('kbPageTwo');if(p1)p1.hidden=keyboardPage!==1;if(p2)p2.hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key="page-toggle"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"""
               if html.count(old_page) != 1:
                   raise SystemExit("Expected legacy two-page setKeyboardPage function exactly once")
               html = html.replace(old_page, new_page, 1)
@@ -148,8 +148,8 @@ jobs:
               hide_start = html.find("function hideKeyboard(")
               if min(page_start, show_start, hide_start) < 0:
                   raise SystemExit("Keyboard show/hide functions are missing")
-              page_end = html.find("\\nfunction ", page_start + 10)
-              show_end = html.find("\\nfunction ", show_start + 10)
+              page_end = html.find("\nfunction ", page_start + 10)
+              show_end = html.find("\nfunction ", show_start + 10)
               if page_end < 0 or show_end < 0:
                   raise SystemExit("Could not isolate keyboard activation functions")
               page_fn = html[page_start:page_end]
