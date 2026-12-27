@@ -213,6 +213,44 @@ jobs:
       - name: Build isolated debug APK
         working-directory: ${{ steps.prepare.outputs.project_dir }}
         run: gradle --no-daemon assembleDebug
+      - name: Verify keypad opens on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="${{ steps.prepare.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$APK"
+            adb shell monkey -p ru.poperechnik.test225 1
+            sleep 8
+            adb shell uiautomator dump /sdcard/pop_before.xml >/dev/null
+            adb pull /sdcard/pop_before.xml "$RUNNER_TEMP/pop_before.xml" >/dev/null
+            if grep -q 'Скрыть' "$RUNNER_TEMP/pop_before.xml"; then
+              echo "FAIL: keypad is visible before a cell is focused"
+              exit 1
+            fi
+            opened=0
+            for point in "180 420" "180 500" "250 600" "350 700" "180 800"; do
+              adb shell input tap ${point}
+              sleep 1
+              adb shell uiautomator dump /sdcard/pop_after.xml >/dev/null
+              adb pull /sdcard/pop_after.xml "$RUNNER_TEMP/pop_after.xml" >/dev/null
+              if grep -q 'Скрыть' "$RUNNER_TEMP/pop_after.xml" && grep -q 'ИСТ' "$RUNNER_TEMP/pop_after.xml"; then
+                opened=1
+                break
+              fi
+            done
+            adb exec-out screencap -p > "$RUNNER_TEMP/pop-keyboard-emulator.png"
+            if [ "$opened" -ne 1 ]; then
+              cat "$RUNNER_TEMP/pop_after.xml"
+              echo "FAIL: tapping a cell did not expose the in-app keypad on Android emulator"
+              exit 1
+            fi
+            echo "PASS: tapping a cell opens the in-app keypad on Android emulator"
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
