@@ -1,10 +1,10 @@
-name: Build Poperechnik 2.3.0 test APK
+name: Build Poperechnik 2.4.0 test APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Poperechnik_Android_project_v2.3.0_TEST.zip"
+      - "Poperechnik_Android_project_v2.4.0_TEST.zip"
 
 permissions:
   contents: write
@@ -28,12 +28,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract project 2.3.0
+      - name: Extract project 2.4.0
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Poperechnik_Android_project_v2.3.0_TEST.zip"
+          ARCHIVE="Poperechnik_Android_project_v2.4.0_TEST.zip"
           test -s "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
@@ -59,36 +59,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.3.0"
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.4.0"
           mkdir -p "$VERSION_DIR"
-          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.3.0_TEST.apk"
-          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.3.0_TEST.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.3.0_TEST.zip"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.4.0_TEST.apk"
+          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.4.0_TEST.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.4.0_TEST.zip"
           cat > "$VERSION_DIR/README.md" <<'EOF'
-          # Поперечник 2.3.0 — тестовая сборка
+          # Поперечник 2.4.0 — тестовая сборка
 
-          - APK: Poperechnik_2.3.0_TEST.apk
-          - Android-проект: Poperechnik_Android_project_v2.3.0_TEST.zip
+          - APK: Poperechnik_2.4.0_TEST.apk
+          - Android-проект: Poperechnik_Android_project_v2.4.0_TEST.zip
           - applicationId: ru.poperechnik.test228
-          - versionName: 2.3.0-test
+          - versionName: 2.4.0-test
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$VERSION_DIR"
           if ! git diff --cached --quiet; then
-            git commit -m "Archive Poperechnik 2.3.0 test build"
+            git commit -m "Archive Poperechnik 2.4.0 test build"
             git push
           fi
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.3.0-test-apk
+          name: Poperechnik-2.4.0-test-apk
           path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload Android project
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.3.0-source
-          path: versions/2.3.0/Poperechnik_Android_project_v2.3.0_TEST.zip
+          name: Poperechnik-2.4.0-source
+          path: versions/2.4.0/Poperechnik_Android_project_v2.4.0_TEST.zip
           if-no-files-found: error
           retention-days: 14
