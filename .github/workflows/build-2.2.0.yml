@@ -7,7 +7,7 @@ on:
       - ".github/workflows/build-2.2.0.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -79,3 +79,43 @@ jobs:
           path: ${{ steps.prepare.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Archive version 2.2.2 in versions folder on main
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.prepare.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/poperechnik-release"
+          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.2_TEST.apk"
+          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.2_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
+          git fetch origin main
+          git checkout -B main origin/main
+          mkdir -p versions/2.2.2
+          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.2/
+          cat > versions/2.2.2/README.md <<'EOF'
+          # Поперечник 2.2.2 — тестовая сборка
+
+          Это отдельная тестовая сборка для установки рядом с прежними версиями.
+
+          - **APK:** [Poperechnik_2.2.2_TEST.apk](Poperechnik_2.2.2_TEST.apk)
+          - **Android-проект:** [Poperechnik_Android_project_v2.2.2_TEST.zip](Poperechnik_Android_project_v2.2.2_TEST.zip)
+          - **applicationId:** `ru.poperechnik.test222`
+          - **versionName:** `2.2.2-test`
+
+          В этой сборке убраны буквенные обозначения столбцов A, B, C…; подпись приложения изменена на «Поперечник: инженерные расчёты».
+          EOF
+          if ! grep -q '## 2.2.2 — тестовая сборка' versions/README.md; then
+            {
+              printf '%s\n\n' '## 2.2.2 — тестовая сборка' '- [Папка версии](2.2.2/)' '- [Тестовый APK](2.2.2/Poperechnik_2.2.2_TEST.apk)' '- [Android-проект ZIP](2.2.2/Poperechnik_Android_project_v2.2.2_TEST.zip)' ''
+              cat versions/README.md
+            } > "$RUNNER_TEMP/versions-README.md"
+            cp "$RUNNER_TEMP/versions-README.md" versions/README.md
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add versions/2.2.2 versions/README.md
+          git commit -m "Archive Poperechnik 2.2.2 test release"
+          git push origin main
