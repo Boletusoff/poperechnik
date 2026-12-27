@@ -58,7 +58,12 @@ jobs:
               html = p.read_text()
               start = html.find('<div id="popNumericKeyboard"')
               if start < 0:
-                  raise SystemExit("Numeric keypad container not found; refusing partial keyboard patch")
+                  print("DEBUG_HTML_FILE", p)
+                  for term in ("keyboard", "Клавиатура", "data-key", "Сброс", "MS", "numeric"):
+                      at = html.lower().find(term.lower())
+                      if at >= 0:
+                          print("DEBUG_TERM", term, html[max(0,at-700):at+2200])
+                  raise SystemExit("Approved keypad insertion point not found; inspect debug excerpts")
               end = html.find("</div>", start)
               if end < 0:
                   raise SystemExit("Numeric keypad closing tag not found")
