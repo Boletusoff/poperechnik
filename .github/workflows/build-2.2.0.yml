@@ -162,7 +162,8 @@ jobs:
               function $(id){return nodes[id]||null;}
               function cellInput(){return {isConnected:true,dataset:{c:'0'}};}
               const window={};
-              """ + page_fn + "\\n" + show_fn + """
+              const document={body:{classList:{add(){}}}};
+              """ + page_fn + "\n" + show_fn + """
               showKeyboard({isConnected:true,dataset:{c:'0'}});
               if(!keyboard.opened) throw new Error('showKeyboard did not add .open');
               if(nodes.kbPageOne.hidden) throw new Error('main keyboard page unexpectedly hidden');
