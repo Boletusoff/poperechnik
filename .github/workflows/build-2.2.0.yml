@@ -27,6 +27,12 @@ jobs:
           BUILD_FILE="$PROJECT_DIR/app/build.gradle"
           test -f "$BUILD_FILE"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "===== ORIGINAL KEYBOARD ACTIVATION SOURCE ====="
+          find "$PROJECT_DIR" -path '*/assets/www/index.html' -o -path '*/assets/index.html' | while read -r HTML; do
+            echo "--- $HTML ---"
+            grep -nEi 'keyboard|showKeyboard|hideKeyboard|kb-open|kb-visible|keyboard-open|toggleKeyboard' "$HTML" | head -n 100 || true
+          done
+          echo "===== END KEYBOARD SOURCE ====="
           python3 - "$PROJECT_DIR" "$BUILD_FILE" <<'PY'
           import pathlib, re, sys
           root = pathlib.Path(sys.argv[1])
