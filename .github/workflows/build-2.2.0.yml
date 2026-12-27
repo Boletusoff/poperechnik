@@ -62,7 +62,7 @@ jobs:
               # Locate the matching closing </div> by counting nested div tags.
               depth = 0
               end = -1
-              for match in re.finditer(r'<\\s*(/?)div\\b[^>]*>', html[start:], re.I):
+              for match in re.finditer(r'<\s*(/?)div\b[^>]*>', html[start:], re.I):
                   if match.group(1):
                       depth -= 1
                   else:
