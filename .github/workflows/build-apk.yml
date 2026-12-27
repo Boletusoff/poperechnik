@@ -45,7 +45,7 @@ jobs:
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project Gradle metadata:"
           grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
-          if ! grep -Eq 'versionName[[:space:]]+"2\\.5\\.1([^"]*)"' "$PROJECT_DIR/app/build.gradle"; then
+          if ! grep -Fq 'versionName "2.5.1-test"' "$PROJECT_DIR/app/build.gradle"; then
             echo "::error::Archive filename says 2.5.1, but app/build.gradle does not declare versionName 2.5.1."
             exit 1
           fi
