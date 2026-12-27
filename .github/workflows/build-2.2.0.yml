@@ -59,7 +59,7 @@ jobs:
               start = html.find('<div class="keyboard" id="keyboard"')
               if start < 0:
                   raise SystemExit("Existing #keyboard container not found")
-              end = html.find('</div>\\n<script>', start)
+              end = html.find('</div>\n<script>', start)
               if end < 0:
                   raise SystemExit("Could not locate end of keyboard container")
               end += len('</div>')
@@ -98,7 +98,7 @@ jobs:
           """
               if "</style>" not in html:
                   raise SystemExit("Stylesheet closing tag not found")
-              html = html.replace("</style>", css + "\\n</style>", 1)
+              html = html.replace("</style>", css + "\n</style>", 1)
               p.write_text(html)
           print("Installed the 5-column keyboard with C / MC clear key.")
           
