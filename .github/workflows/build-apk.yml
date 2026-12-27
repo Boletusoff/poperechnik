@@ -29,7 +29,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract and verify project 2.5.2
+      - name: Extract base project
         id: project
         shell: bash
         run: |
@@ -42,6 +42,7 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
           test -s "$PROJECT_DIR/app/build.gradle"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
       - name: Apply keyboard visibility fix for 2.5.2
         shell: bash
         run: |
@@ -74,13 +75,11 @@ jobs:
               raise SystemExit("Could not set 2.5.2 version metadata")
           gradle.write_text(g, encoding="utf-8")
           PY
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project Gradle metadata:"
-          grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
-          if ! grep -Fq 'versionName "2.5.2-test"' "$PROJECT_DIR/app/build.gradle"; then
-            echo "::error::Archive filename says 2.5.2, but app/build.gradle does not declare versionName 2.5.2."
-            exit 1
-          fi
+      - name: Verify 2.5.2 metadata
+        shell: bash
+        run: |
+          grep -E "applicationId|versionCode|versionName" "${{ steps.project.outputs.dir }}/app/build.gradle"
+          grep -Fq 'versionName "2.5.2-test"' "${{ steps.project.outputs.dir }}/app/build.gradle"
       - name: Check JavaScript syntax
         shell: bash
         run: |
