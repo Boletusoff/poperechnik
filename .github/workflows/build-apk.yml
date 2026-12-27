@@ -10,7 +10,7 @@ on:
       - "scripts/prepare_228.py.gz"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -54,6 +54,29 @@ jobs:
           set -euo pipefail
           cd "${{ steps.project.outputs.dir }}"
           zip -qr "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.2.8_TEST.zip" . -x "*/build/*" ".gradle/*"
+      - name: Archive version in repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.2.8"
+          mkdir -p "$VERSION_DIR"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.2.8_TEST.apk"
+          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.2.8_TEST.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.2.8_TEST.zip"
+          cat > "$VERSION_DIR/README.md" <<'EOF'
+          # Поперечник 2.2.8 — тестовая сборка
+
+          - APK: Poperechnik_2.2.8_TEST.apk
+          - Android-проект: Poperechnik_Android_project_v2.2.8_TEST.zip
+          - applicationId: ru.poperechnik.test228
+          - versionName: 2.2.8-test
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR"
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive Poperechnik 2.2.8 test build"
+            git push
+          fi
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
