@@ -1,4 +1,5 @@
 name: Build Poperechnik 2.2.7 test (keyboard and formula refinements)
+# Trigger corrected 2.2.7 test build
 
 on:
   workflow_dispatch:
