@@ -341,8 +341,8 @@ jobs:
 
           Это отдельная тестовая сборка для установки рядом с прежними версиями.
 
-          - **APK:** [Poperechnik_2.2.6_TEST.apk](Poperechnik_2.2.6_TEST.apk)
-          - **Android-проект:** [Poperechnik_Android_project_v2.2.6_TEST.zip](Poperechnik_Android_project_v2.2.6_TEST.zip)
+          - **APK:** [Poperechnik_2.2.7_TEST.apk](Poperechnik_2.2.7_TEST.apk)
+          - **Android-проект:** [Poperechnik_Android_project_v2.2.7_TEST.zip](Poperechnik_Android_project_v2.2.7_TEST.zip)
           - **applicationId:** `ru.poperechnik.test227`
           - **versionName:** `2.2.7-test`
 
@@ -350,13 +350,13 @@ jobs:
           EOF
           if ! grep -q '## 2.2.7 — тестовая сборка' versions/README.md; then
             {
-              printf '%s\n\n' '## 2.2.6 — тестовая сборка' '- [Папка версии](2.2.6/)' '- [Тестовый APK](2.2.6/Poperechnik_2.2.6_TEST.apk)' '- [Android-проект ZIP](2.2.6/Poperechnik_Android_project_v2.2.6_TEST.zip)' ''
+              printf '%s\n\n' '## 2.2.7 — тестовая сборка' '- [Папка версии](2.2.7/)' '- [Тестовый APK](2.2.7/Poperechnik_2.2.7_TEST.apk)' '- [Android-проект ZIP](2.2.7/Poperechnik_Android_project_v2.2.7_TEST.zip)' ''
               cat versions/README.md
             } > "$RUNNER_TEMP/versions-README.md"
             cp "$RUNNER_TEMP/versions-README.md" versions/README.md
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add versions/2.2.6 versions/README.md
+          git add versions/2.2.7 versions/README.md
           git commit -m "Archive Poperechnik 2.2.7 test release"
           git push origin main
