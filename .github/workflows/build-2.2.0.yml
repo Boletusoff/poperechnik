@@ -53,6 +53,90 @@ jobs:
                   p.write_text(html2)
           if not changed:
               raise SystemExit("Expected header/column-label markup was not found; refusing incomplete edit")
+          # Replace the old keypad with the approved 5-column layout.
+          for p in pages:
+              html = p.read_text()
+              start = html.find('<div id="popNumericKeyboard"')
+              if start < 0:
+                  raise SystemExit("Numeric keypad container not found; refusing partial keyboard patch")
+              end = html.find("</div>", start)
+              if end < 0:
+                  raise SystemExit("Numeric keypad closing tag not found")
+              end += len("</div>")
+              keypad = """<div id="popNumericKeyboard" role="group" aria-label="Цифровая клавиатура Поперечника">
+                <div class="pop-keypad-main">
+                  <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" data-key="memory"><span class="key-main">MS</span><span class="key-sub">MR</span></button>
+                  <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" data-key="multiply">×</button>
+                  <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" data-key="divide">÷</button>
+                  <button type="button" data-key="clear"><span class="key-main">C</span><span class="key-sub">MC</span></button><button type="button" data-key="0"><span class="key-main">0</span><span class="key-sub">,</span></button><button type="button" data-key="parens"><span class="key-main">(</span><span class="key-sub">)</span></button><button type="button" data-key="next">→</button>
+                </div>
+                <div class="pop-keypad-right">
+                  <button type="button" data-key="delete">⌫</button>
+                  <button type="button" data-key="plus">+</button>
+                  <button type="button" data-key="minus"><span class="key-main">−</span><span class="key-sub">±</span></button>
+                  <button type="button" data-key="equals">=</button>
+                  <button type="button" data-key="done" aria-label="Enter">↵</button>
+                </div>
+              </div>"""
+              html = html[:start] + keypad + html[end:]
+              css = """
+          #popNumericKeyboard{display:none;position:fixed;left:0;right:0;bottom:0;z-index:5000;height:min(43vh,390px);box-sizing:border-box;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#e8edf0;border-top:1px solid #cbd4d9;box-shadow:0 -5px 18px #172b3b20;grid-template-columns:minmax(0,4fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:7px;touch-action:manipulation}
+          #popNumericKeyboard.open{display:grid}
+          #popNumericKeyboard .pop-keypad-main{min-width:0;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px}
+          #popNumericKeyboard .pop-keypad-right{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:7px}
+          #popNumericKeyboard button{min-width:0;min-height:0;height:auto;border:0;border-radius:12px;background:#fff;color:#0b2f5b;font:700 clamp(19px,5vw,30px) system-ui,sans-serif;box-shadow:0 1px 3px #142b3b22;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.02;padding:2px}
+          #popNumericKeyboard .key-main{font-size:1em;color:inherit}
+          #popNumericKeyboard .key-sub{font-size:.55em;color:#f0ad00;margin-top:3px}
+          #popNumericKeyboard button[data-key="memory"]{background:#dff8e8}
+          #popNumericKeyboard button[data-key="clear"]{background:#dce7f1}
+          #popNumericKeyboard button[data-key="next"]{background:#dff8e8;color:#008f32}
+          #popNumericKeyboard button[data-key="done"]{background:#008f32;color:#fff;font-size:clamp(30px,7vw,42px)}
+          #popNumericKeyboard button[data-key="delete"]{background:#dce7f1}
+          body.pop-keyboard-open{padding-bottom:calc(min(43vh,390px) + 12px)!important}
+          """
+              if "</style>" not in html:
+                  raise SystemExit("Stylesheet closing tag not found")
+              html = html.replace("</style>", css + "\n</style>", 1)
+              js = r"""
+          (() => {
+            const pad=document.getElementById('popNumericKeyboard');
+            if(!pad || pad.dataset.layoutV3==='1') return;
+            pad.dataset.layoutV3='1';
+            let downAt=0, downKey='';
+            pad.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-key]');if(b){downAt=Date.now();downKey=b.dataset.key;}},true);
+            pad.addEventListener('contextmenu',e=>{if(e.target.closest('button'))e.preventDefault();});
+            const memoryKey='poperechnik.math.memory.v1';
+            const active=()=>document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea') ? document.activeElement : window.popActiveNumeric;
+            const fire=(el)=>{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+            const insert=(el,s)=>{const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+s+el.value.slice(b);fire(el);try{el.setSelectionRange(a+s.length,a+s.length);}catch{}el.focus();};
+            const toggleSign=(el)=>{el.value=el.value.startsWith('-')?el.value.slice(1):'-'+el.value;fire(el);el.focus();};
+            const evaluate=(src)=>{
+              const t=src.replace(/,/g,'.').replace(/×/g,'*').replace(/÷/g,'/').replace(/\s+/g,'');let i=0;
+              const expr=()=>{let v=term();while(t[i]==='+'||t[i]==='-'){const op=t[i++],r=term();v=op==='+'?v+r:v-r;}return v;};
+              const term=()=>{let v=factor();while(t[i]==='*'||t[i]==='/'){const op=t[i++],r=factor();if(op==='/'&&r===0)throw Error('division by zero');v=op==='*'?v*r:v/r;}return v;};
+              const factor=()=>{if(t[i]==='+'){i++;return factor();}if(t[i]==='-'){i++;return -factor();}if(t[i]==='('){i++;const v=expr();if(t[i++]!==')')throw Error('bracket');return v;}const m=t.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/);if(!m)throw Error('number');i+=m[0].length;return Number(m[0]);};
+              const v=expr();if(i!==t.length||!Number.isFinite(v))throw Error('expression');return String(Number(v.toPrecision(12))).replace('.',',');
+            };
+            pad.addEventListener('click',e=>{
+              const b=e.target.closest('button[data-key]');if(!b)return;
+              const k=b.dataset.key,el=active();if(!el)return;
+              const long=downKey===k && Date.now()-downAt>=500;downKey='';
+              if(k==='memory'){e.preventDefault();e.stopImmediatePropagation();if(long){const v=localStorage.getItem(memoryKey);if(v!==null)insert(el,v);}else localStorage.setItem(memoryKey,el.value||'0');return;}
+              if(k==='clear'&&long){e.preventDefault();e.stopImmediatePropagation();localStorage.removeItem(memoryKey);return;}
+              if(k==='minus'){e.preventDefault();e.stopImmediatePropagation();if(long)toggleSign(el);else insert(el,'-');return;}
+              if(k==='parens'){e.preventDefault();e.stopImmediatePropagation();insert(el,long?')':'(');return;}
+              if(k==='plus'||k==='multiply'||k==='divide'){e.preventDefault();e.stopImmediatePropagation();insert(el,k==='plus'?'+':k==='multiply'?'×':'÷');return;}
+              if(k==='equals'){e.preventDefault();e.stopImmediatePropagation();try{el.value=evaluate(el.value);fire(el);}catch{}el.focus();return;}
+            },true);
+          })();
+          """
+              pos = html.rfind("</script>")
+              if pos < 0:
+                  raise SystemExit("Script closing tag not found")
+              html = html[:pos] + js + "\n" + html[pos:]
+              p.write_text(html)
+          print("Installed the approved 5-column keypad; clear key is C / MC.")
+
           print("Prepared package ID ru.poperechnik.test222 and updated visible table header.")
           PY
           grep -nE "versionCode|versionName|applicationId" "$BUILD_FILE"
