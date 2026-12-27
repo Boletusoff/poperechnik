@@ -65,9 +65,10 @@ jobs:
           .grid td:nth-child(2){
             position:static!important;
             left:auto!important;
+            box-shadow:none!important;
           }
           """
-          s = s.replace("</style>", patch + "\\n</style>", 1)
+          s = s.replace("</style>", patch + "\n</style>", 1)
           if s.count(marker) != 1:
               raise SystemExit("Failed to add unique sticky-header patch")
           html.write_text(s, encoding="utf-8")
@@ -84,10 +85,16 @@ jobs:
           set -euo pipefail
           HTML="${{ steps.project.outputs.dir }}/app/src/main/assets/www/index.html"
           GRADLE="${{ steps.project.outputs.dir }}/app/build.gradle"
-          grep -Fq 'versionName "2.5.7-test"' "$GRADLE"
-          grep -Fq '/* 2.5.7: keep the first data-column header sticky vertically only' "$HTML"
-          grep -Fq '.grid th:nth-child(2)' "$HTML"
-          grep -Fq '.grid td:nth-child(2)' "$HTML"
+          python3 - "$HTML" "$GRADLE" <<'PY'
+          import pathlib, sys
+          html = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          gradle = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
+          assert 'versionName "2.5.7-test"' in gradle
+          assert "/* 2.5.7: keep the first data-column header sticky vertically" in html
+          assert ".grid th:nth-child(2)" in html
+          assert ".grid td:nth-child(2)" in html
+          assert "left:auto!important" in html
+          PY
           python3 - "${{ steps.project.outputs.dir }}" "$RUNNER_TEMP/poperechnik-check.js" <<'PY'
           import pathlib, sys
           root = pathlib.Path(sys.argv[1])
