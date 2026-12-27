@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip"
+      - "Poperechnik_Android_project_v2.5.0.zip"
 
 permissions:
   contents: write
@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip"
+          ARCHIVE="Poperechnik_Android_project_v2.5.0.zip"
           test -s "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
@@ -62,12 +62,12 @@ jobs:
           VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.0"
           mkdir -p "$VERSION_DIR"
           cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.0_TEST.apk"
-          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip"
+          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.5.0.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.5.0.zip"
           cat > "$VERSION_DIR/README.md" <<'EOF'
           # Поперечник 2.5.0 — тестовая сборка
 
           - APK: Poperechnik_2.5.0_TEST.apk
-          - Android-проект: Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip
+          - Android-проект: Poperechnik_Android_project_v2.5.0.zip
           - applicationId: ru.poperechnik.test228
           - versionName: 2.5.0-test
           EOF
@@ -89,6 +89,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.5.0-source
-          path: versions/2.5.0/Poperechnik_Android_project_v2.5.0_TEST_FIXED.zip
+          path: versions/2.5.0/Poperechnik_Android_project_v2.5.0.zip
           if-no-files-found: error
           retention-days: 14
