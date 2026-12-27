@@ -1,15 +1,15 @@
-name: Build Poperechnik APK
+# Build workflow for the 2.2.8 test patch
+name: Build Poperechnik 2.2.8 test APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Poperechnik_Android_project_v1.7.5_LABEL_ANCHORS.zip"
       - ".github/workflows/build-apk.yml"
-      - "scripts/prepare_179.py"
+      - "scripts/prepare_228.py.gz"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -17,110 +17,53 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Find and unpack Android project
-        id: project
-        shell: bash
-        run: |
-          set -euo pipefail
-          ARCHIVE="Poperechnik_Android_project_v1.7.5_LABEL_ANCHORS.zip"
-          test -f "$ARCHIVE" || { echo "Android project ZIP was not found." >&2; exit 1; }
-          unzip -q "$ARCHIVE" -d source
-          SETTINGS="$(find source -type f -name settings.gradle -print -quit)"
-          test -n "$SETTINGS" || { echo "settings.gradle was not found in archive"; find source -maxdepth 4 -type f | head -80; exit 1; }
-          PROJECT_DIR="$(dirname "$SETTINGS")"
-          test -f "$PROJECT_DIR/app/build.gradle"
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project root: $PROJECT_DIR"
-          grep -nE "versionCode|versionName|applicationId" "$PROJECT_DIR/app/build.gradle" || true
-
-      - name: Prepare Android project
-        run: python3 scripts/prepare_179.py "${{ steps.project.outputs.dir }}"
-
-      - name: Read prepared version number
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="$(grep -E "versionName" "${{ steps.project.outputs.dir }}/app/build.gradle" | tail -n 1 | tr -cd "0-9.")"
-          test -n "$VERSION" || { echo "versionName was not found in app/build.gradle" >&2; exit 1; }
-          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Upload unpacked Android project for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: Poperechnik-${{ steps.version.outputs.name }}-source
-          path: source/
-          if-no-files-found: error
-          retention-days: 3
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Prepare release signing key
+      - name: Prepare project 2.2.8 from the verified 2.2.7 source
+        id: project
         shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
-          test -n "$KEYSTORE_BASE64" || { echo "Missing POPERECHNIK_KEYSTORE_BASE64 secret" >&2; exit 1; }
-          mkdir -p "$RUNNER_TEMP/keystore"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/poperechnik-release.jks"
-          test -s "$RUNNER_TEMP/keystore/poperechnik-release.jks"
-          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/keystore/poperechnik-release.jks" >> "$GITHUB_ENV"
-
-      - name: Build signed release APK
+          ARCHIVE="versions/2.2.7/Poperechnik_Android_project_v2.2.7_TEST.zip"
+          test -s "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          gzip -dc scripts/prepare_228.py.gz > "$RUNNER_TEMP/prepare_228.py"
+          python3 "$RUNNER_TEMP/prepare_228.py" "$PROJECT_DIR"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
+      - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$RELEASE_STORE_PASSWORD" || { echo "Missing POPERECHNIK_STORE_PASSWORD secret" >&2; exit 1; }
-          test -n "$RELEASE_KEY_ALIAS" || { echo "Missing POPERECHNIK_KEY_ALIAS secret" >&2; exit 1; }
-          test -n "$RELEASE_KEY_PASSWORD" || { echo "Missing POPERECHNIK_KEY_PASSWORD secret" >&2; exit 1; }
-          gradle --no-daemon assembleRelease
-
-
-      - name: Save version in main repository tree
-        if: github.ref == 'refs/heads/main'
-        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+      - name: Package source project
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${{ steps.version.outputs.name }}"
-          VERSION_DIR="$GITHUB_WORKSPACE/versions/$VERSION"
-          mkdir -p "$VERSION_DIR"
-          zip -qr "$VERSION_DIR/Poperechnik_Android_project_v$VERSION.zip" .
-          cp app/build/outputs/apk/release/app-release.apk "$VERSION_DIR/Poperechnik_$VERSION.apk"
-          cd "$GITHUB_WORKSPACE"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "versions/$VERSION"
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive Poperechnik $VERSION in main tree"
-            git fetch origin main
-            git rebase origin/main
-            git push origin HEAD:main
-          fi
-
-      - name: Upload signed APK
+          cd "${{ steps.project.outputs.dir }}"
+          zip -qr "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.2.8_TEST.zip" . -x "*/build/*" ".gradle/*"
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-${{ steps.version.outputs.name }}-release-apk
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release.apk
+          name: Poperechnik-2.2.8-test-apk
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - name: Upload Android project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.2.8-source
+          path: Poperechnik_Android_project_v2.2.8_TEST.zip
+          if-no-files-found: error
+          retention-days: 14
