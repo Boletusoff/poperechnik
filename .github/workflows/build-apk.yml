@@ -1,10 +1,11 @@
-name: Build Poperechnik 2.5.0 test APK
+name: Build Poperechnik 2.5.1 test APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Poperechnik_Android_project_v2.5.0.zip"
+      - "Poperechnik_Android_project_v2.5.1_TEST.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: write
@@ -28,20 +29,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract project 2.5.0
+      - name: Extract and verify project 2.5.1
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Poperechnik_Android_project_v2.5.0.zip"
+          ARCHIVE="Poperechnik_Android_project_v2.5.1_TEST.zip"
           test -s "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
           SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project Gradle metadata:"
           grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
+          if ! grep -Eq 'versionName[[:space:]]+"2\\.5\\.1([^"]*)"' "$PROJECT_DIR/app/build.gradle"; then
+            echo "::error::Archive filename says 2.5.1, but app/build.gradle does not declare versionName 2.5.1."
+            exit 1
+          fi
       - name: Check JavaScript syntax
         shell: bash
         run: |
@@ -55,40 +62,39 @@ jobs:
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
-      - name: Archive version in repository
+      - name: Archive version 2.5.1 in repository
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.0"
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.1"
           mkdir -p "$VERSION_DIR"
-          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.0_TEST.apk"
-          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.5.0.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.5.0.zip"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.1_TEST.apk"
+          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.5.1_TEST.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.5.1_TEST.zip"
           cat > "$VERSION_DIR/README.md" <<'EOF'
-          # Поперечник 2.5.0 — тестовая сборка
+          # Поперечник 2.5.1 — тестовая сборка
 
-          - APK: Poperechnik_2.5.0_TEST.apk
-          - Android-проект: Poperechnik_Android_project_v2.5.0.zip
-          - applicationId: ru.poperechnik.test228
-          - versionName: 2.5.0-test
+          - APK: Poperechnik_2.5.1_TEST.apk
+          - Android-проект: Poperechnik_Android_project_v2.5.1_TEST.zip
+          - Версия проекта проверяется по app/build.gradle перед сборкой.
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$VERSION_DIR"
           if ! git diff --cached --quiet; then
-            git commit -m "Archive Poperechnik 2.5.0 test build"
+            git commit -m "Archive Poperechnik 2.5.1 test build"
             git push
           fi
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.0-test-apk
+          name: Poperechnik-2.5.1-test-apk
           path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload Android project
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.0-source
-          path: versions/2.5.0/Poperechnik_Android_project_v2.5.0.zip
+          name: Poperechnik-2.5.1-source
+          path: versions/2.5.1/Poperechnik_Android_project_v2.5.1_TEST.zip
           if-no-files-found: error
           retention-days: 14
