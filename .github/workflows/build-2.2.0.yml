@@ -89,33 +89,39 @@ jobs:
                 <div class="kb-footer"><button class="soft" data-key="history">ИСТ</button><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
               </div>"""
               html = html[:start] + keypad + html[end:]
-              action_fixes = [
+              def patch_function(source, name, replacements):
+                  marker = "function " + name + "(key){"
+                  start = source.find(marker)
+                  if start < 0:
+                      raise SystemExit("Missing " + name + "; refusing unsafe keyboard patch")
+                  end = source.find("\\n}", start)
+                  if end < 0:
+                      raise SystemExit("Cannot find end of " + name)
+                  body = source[start:end+2]
+                  for old, new in replacements:
+                      if old not in body:
+                          raise SystemExit("Expected action missing in " + name + ": " + old)
+                      body = body.replace(old, new, 1)
+                  return source[:start] + body + source[end+2:]
+              html = patch_function(html, "shortKeyboardAction", [
                   ("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}"),
+                  ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}")
+              ])
+              html = patch_function(html, "longKeyboardAction", [
                   ("if(key==='mem'){memoryRecall();return;}", "if(key==='mem'){memoryStore();return;}"),
-                  ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}"),
-                  ("if(key==='sign'){setSign('-');return;}", "if(key==='sign'){const el=keyboardCell();const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;}"),
-                  ("if(key==='op-open'){insertOperator(')');return;}", "if(key==='op-open'){insertOperator(')');return;}"),
-                  ("['0','sign','mem','clear']", "['0','sign','mem','clear','op-open']")
-              ]
-              # Apply the memory actions as targeted single replacements, accounting for their old order.
-              if "if(key==='mem'){memoryStore();return;}" not in html or "if(key==='mem'){memoryRecall();return;}" not in html:
-                  raise SystemExit("Expected both memory press handlers; refusing a partial keyboard fix")
-              html = html.replace("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}", 1)
-              html = html.replace("if(key==='mem'){memoryRecall();return;}", "if(key==='mem'){memoryStore();return;}", 1) if html.count("if(key==='mem'){memoryRecall();return;}") > 1 else html
-              if "if(key==='sign'){setSign('+');return;}" in html:
-                  html = html.replace("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}", 1)
-              if "if(key==='sign'){setSign('-');return;}" in html:
-                  html = html.replace("if(key==='sign'){setSign('-');return;}", "if(key==='sign'){const el=keyboardCell();const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;}", 1)
-              if "if(key==='op-open'){insertOperator(')');return;}" not in html:
-                  marker = "const operators={'op-add':'+','op-sub':'-','op-mul':'*','op-div':'/','op-open':'(','op-close':')'};"
-                  if marker in html:
-                      html = html.replace(marker, "if(key==='op-open'){insertOperator(')');return;}\n "+marker, 1)
+                  ("if(key==='sign'){setSign('-');return;}", "if(key==='sign'){const el=keyboardCell();const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;}")
+              ])
               if "['0','sign','mem','clear']" in html:
                   html = html.replace("['0','sign','mem','clear']", "['0','sign','mem','clear','op-open']", 1)
+              else:
+                  raise SystemExit("Long-press key list not found")
+              if "if(key==='op-open'){insertOperator(')');return;}" not in html:
+                  marker = "const operators={'op-add':'+','op-sub':'-','op-mul':'*','op-div':'/','op-open':'(','op-close':')'};"
+                  if marker not in html:
+                      raise SystemExit("Operator map not found for long-press bracket")
+                  html = html.replace(marker, "if(key==='op-open'){insertOperator(')');return;}\\n "+marker, 1)
               if "if(key==='mem'){memoryRecall();return;}" not in html or "if(key==='mem'){memoryStore();return;}" not in html:
-                  raise SystemExit("Memory MR/MS handlers were not installed as expected")
-              if "const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;" not in html:
-                  raise SystemExit("± long-press action was not installed")
+                  raise SystemExit("MR/MS handlers are not correct")
               p.write_text(html)
               css = """
           #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:6px;background:#e8edf0}
