@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.2.6 test
+name: Build Poperechnik 2.2.6 test (decimal fix)
 
 on:
   workflow_dispatch:
@@ -268,7 +268,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Archive version 2.2.5 in versions folder on main
+      - name: Archive version 2.2.6 in versions folder on main
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.prepare.outputs.project_dir }}
