@@ -94,7 +94,7 @@ jobs:
                   start = source.find(marker)
                   if start < 0:
                       raise SystemExit("Missing " + name + "; refusing unsafe keyboard patch")
-                  end = source.find("\\n}", start)
+                  end = source.find("\n}", start)
                   if end < 0:
                       raise SystemExit("Cannot find end of " + name)
                   body = source[start:end+2]
@@ -119,7 +119,7 @@ jobs:
                   marker = "const operators={'op-add':'+','op-sub':'-','op-mul':'*','op-div':'/','op-open':'(','op-close':')'};"
                   if marker not in html:
                       raise SystemExit("Operator map not found for long-press bracket")
-                  html = html.replace(marker, "if(key==='op-open'){insertOperator(')');return;}\\n "+marker, 1)
+                  html = html.replace(marker, "if(key==='op-open'){insertOperator(')');return;}\n "+marker, 1)
               if "if(key==='mem'){memoryRecall();return;}" not in html or "if(key==='mem'){memoryStore();return;}" not in html:
                   raise SystemExit("MR/MS handlers are not correct")
               p.write_text(html)
