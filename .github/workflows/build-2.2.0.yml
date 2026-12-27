@@ -76,10 +76,10 @@ jobs:
               print("=== ORIGINAL KEYBOARD MARKUP ===")
               print(original_keyboard[:6000])
               print("=== KEYBOARD EVENT HANDLER CONTEXTS ===")
-              for token in ("dataset.key", "data-short", "data-long", "pointerdown", "longPress", "localStorage"):
+              for token in ("function shortKeyboardAction", "function longKeyboardAction", "function memorySave", "function memoryRecall", "page-toggle", "function keyboard"):
                   pos = html.find(token)
                   if pos >= 0:
-                      print(token + ": " + html[max(0,pos-700):pos+1300])
+                      print(token + ": " + html[max(0,pos-500):pos+2600])
               raise SystemExit("Diagnostic stop: inspect original keyboard event system before replacing it")
               keypad = """<div class="keyboard" id="keyboard" role="group" aria-label="Клавиатура Поперечника">
                 <div class="kb-page kb-page-one" id="kbPageOne" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px">
