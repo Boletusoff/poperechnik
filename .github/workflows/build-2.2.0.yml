@@ -72,47 +72,39 @@ jobs:
                       break
               if end < 0:
                   raise SystemExit("Could not locate balanced end of keyboard container")
-              original_keyboard = html[start:end]
-              print("=== ORIGINAL KEYBOARD MARKUP ===")
-              print(original_keyboard[:6000])
-              print("=== KEYBOARD EVENT HANDLER CONTEXTS ===")
-              for token in ("function shortKeyboardAction", "function longKeyboardAction", "function memorySave", "function memoryRecall", "page-toggle", "function keyboard"):
-                  pos = html.find(token)
-                  if pos >= 0:
-                      print(token + ": " + html[max(0,pos-500):pos+2600])
-              raise SystemExit("Diagnostic stop: inspect original keyboard event system before replacing it")
               keypad = """<div class="keyboard" id="keyboard" role="group" aria-label="Клавиатура Поперечника">
-                <div class="kb-page kb-page-one" id="kbPageOne" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px">
-                  <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
-                  <button class="action" data-key="mem" data-short="MS" data-long="MR"><span class="key-main">MS</span><span class="key-sub">MR</span></button>
-                  <button class="soft" data-key="delete">⌫</button>
-                  <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
-                  <button class="sign" data-key="op-mul">×</button><button class="sign" data-key="op-add">+</button>
-                  <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-                  <button class="sign" data-key="op-div">÷</button>
-                  <button class="sign" data-key="sign" data-short="-" data-long="±"><span class="key-main">−</span><span class="key-sub">±</span></button>
-                  <button class="soft" data-key="clear" data-short="C" data-long="MC"><span class="key-main">C</span><span class="key-sub">MC</span></button>
-                  <button data-key="0" data-short="0" data-long=","><span class="key-main">0</span><span class="key-sub">,</span></button>
-                  <button data-key="op-open" data-short="(" data-long=")"><span class="key-main">(</span><span class="key-sub">)</span></button>
-                  <button class="action" data-key="next">→</button>
-                  <button class="action" data-key="done" aria-label="Enter">↵</button>
+                <div class="kb-layout">
+                  <div class="kb-page kb-page-one" id="kbPageOne">
+                    <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button><button class="action" data-key="mem"><span class="key-main">MR</span><span class="key-sub">MS</span></button>
+                    <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button><button class="sign" data-key="op-mul">×</button>
+                    <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button><button class="sign" data-key="op-div">÷</button>
+                    <button class="soft" data-key="clear"><span class="key-main">C</span><span class="key-sub">MC</span></button><button data-key="0"><span class="key-main">0</span><span class="key-sub">,</span></button><button class="sign" data-key="op-open"><span class="key-main">(</span><span class="key-sub">)</span></button><button class="action" data-key="next">→</button>
+                  </div>
+                  <div class="kb-side">
+                    <button class="soft" data-key="delete">⌫</button><button class="sign" data-key="op-add">+</button>
+                    <button class="sign" data-key="sign"><span class="key-main">−</span><span class="key-sub">±</span></button>
+                    <button class="sign" data-key="equals">=</button><button class="action" data-key="done" aria-label="Enter">↵</button>
+                  </div>
                 </div>
-                <div class="kb-footer" style="display:none"><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
+                <div class="kb-footer"><button class="soft" data-key="history">ИСТ</button><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
               </div>"""
               html = html[:start] + keypad + html[end:]
               css = """
-          #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:8px 9px calc(9px + env(safe-area-inset-bottom));display:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:7px;background:#e8edf0}
+          #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 30px;gap:6px;background:#e8edf0}
           #keyboard.open{display:grid}
-          #keyboard .kb-page-one{min-height:0;min-width:0}
-          #keyboard button{min-width:0;min-height:0;height:auto;border:0;border-radius:12px;background:#fff;color:#0b2f5b;font:700 clamp(18px,4.8vw,29px) system-ui,sans-serif;box-shadow:0 1px 3px #142b3b22;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.02;padding:2px;touch-action:manipulation}
+          #keyboard .kb-layout{display:grid;grid-template-columns:minmax(0,4fr) minmax(48px,1fr);gap:6px;min-height:0}
+          #keyboard .kb-page-one{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:6px;min-height:0;min-width:0}
+          #keyboard .kb-side{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:6px;min-width:0}
+          #keyboard button{min-width:0;min-height:0;height:auto;border:0;border-radius:10px;background:#fff;color:#0b2f5b;font:700 clamp(18px,4.8vw,29px) system-ui,sans-serif;box-shadow:0 1px 3px #142b3b22;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.02;padding:2px;touch-action:manipulation}
           #keyboard .key-main{font-size:1em;color:inherit}
-          #keyboard .key-sub{font-size:.55em;color:#f0ad00;margin-top:3px}
+          #keyboard .key-sub{font-size:.52em;color:#f0ad00;margin-top:3px}
           #keyboard button[data-key="mem"]{background:#dff8e8}
-          #keyboard button[data-key="clear"]{background:#dce7f1}
+          #keyboard button[data-key="clear"],#keyboard button[data-key="delete"]{background:#dce7f1}
           #keyboard button[data-key="next"]{background:#dff8e8;color:#008f32}
           #keyboard button[data-key="done"]{background:#008f32;color:#fff;font-size:clamp(30px,7vw,42px)}
-          #keyboard button[data-key="delete"]{background:#dce7f1}
-          body.keyboard-open{padding-bottom:calc(min(44vh,410px) + 10px)!important}
+          #keyboard .kb-footer{display:flex;gap:6px;justify-content:flex-end}
+          #keyboard .kb-footer button{font-size:12px;border-radius:7px;padding:2px 12px}
+          body.kb-open{padding-bottom:calc(min(44vh,410px) + 10px)!important}
           """
               if "</style>" not in html:
                   raise SystemExit("Stylesheet closing tag not found")
