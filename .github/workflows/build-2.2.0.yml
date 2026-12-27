@@ -258,7 +258,7 @@ jobs:
           persist_old = """function persistMathMemory(){try{if(mathMemory===null)localStorage.removeItem('poperechnik.math.memory.v1');else localStorage.setItem('poperechnik.math.memory.v1',String(mathMemory));}catch(e){toast('Не удалось сохранить память калькулятора.');}updateMemoryScreen();}"""
           persist_new = persist_old + chr(10) + """try{const savedMemory=localStorage.getItem('poperechnik.math.memory.v1');if(savedMemory!==null&&Number.isFinite(Number(savedMemory)))mathMemory=Number(savedMemory);}catch(e){}""" + chr(10) + "updateMemoryScreen();"
           rep(persist_old, persist_new, "memory startup restore")
-          oldptr = "$('gridBody').addEventListener('pointerdown',e=>{if(!formulaEditTarget)return;const cell=e.target.closest('input[data-r]');if(!cell)return;e.preventDefault();e.stopImmediatePropagation();insertFormulaCellReference(+cell.dataset.r,+cell.dataset.c);},{capture:true});
+          oldptr = "$('gridBody').addEventListener('pointerdown',e=>{if(!formulaEditTarget)return;const cell=e.target.closest('input[data-r]');if(!cell)return;e.preventDefault();e.stopImmediatePropagation();insertFormulaCellReference(+cell.dataset.r,+cell.dataset.c);},{capture:true});"
           if oldptr not in h: raise SystemExit("Missing old formula pointer handler")
           h = h.replace(oldptr, "", 1)
           formula_old = """function insertFormulaCellReference(r,c){if(!formulaEditTarget)return;const target=cellInput(formulaEditTarget.r,formulaEditTarget.c);if(!target){formulaEditTarget=null;return;}activeInput=target;const v=target.value,a=target.selectionStart??v.length,b=target.selectionEnd??a,ref=address(r,c);writeCell(target,v.slice(0,a)+ref+v.slice(b),a+ref.length);toast('Добавлена ссылка '+ref+'.');}"""
