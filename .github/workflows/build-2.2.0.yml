@@ -249,7 +249,7 @@ jobs:
           rep("if(key==='done'){if(!el)return;formulaEditTarget=null;const r=+el.dataset.r+1,c=+el.dataset.c;if(r>=state.rows.length)state.rows.push({});setActive(r,c,true);",
               "if(key==='done'){if(!el)return;formulaEditTarget=null;let r=+el.dataset.r+1;const c=+el.dataset.c;if(r>=state.rows.length)r=state.rows.length-1;setActive(r,c,true);", "Enter row append")
           rep("function longKeyboardAction(key){if(key==='0'){const el=keyboardCell();if(!el)return;const v=el.value,a=el.selectionStart??v.length,b=el.selectionEnd??a;const current=v.slice(0,a).split(/[^0-9,.]/).pop()||'';if(!/[,.]/.test(current))writeCell(el,v.slice(0,a)+','+v.slice(b),a+1);return;}",
-              "function longKeyboardAction(key){if(key==='delete'){clearCell();return;}", "zero long press")
+              "function longKeyboardAction(key){if(key==='delete'){formulaEditTarget=null;clearCell();return;}", "zero long press")
           rep("if(!['0','sign','mem','clear','8','9','decimal-history'].includes(key))return;",
               "if(!['delete','sign','mem','clear','8','9','decimal-history'].includes(key))return;", "long-press key list")
           rep("function updateMemoryScreen(){const s=$('memoryScreen');if(!s)return;if(mathMemory===null){s.textContent='';s.hidden=true;}else{s.textContent=String(Number(mathMemory.toPrecision(10))).replace('.',',');s.hidden=false;}}",
@@ -317,7 +317,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Archive version 2.2.6 in versions folder on main
+      - name: Archive version 2.2.7 in versions folder on main
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.prepare.outputs.project_dir }}
