@@ -94,15 +94,15 @@ jobs:
                   start = source.find(marker)
                   if start < 0:
                       raise SystemExit("Missing " + name + "; refusing unsafe keyboard patch")
-                  end = source.find("\n}", start)
+                  end = source.find("function ", start + len(marker))
                   if end < 0:
-                      raise SystemExit("Cannot find end of " + name)
-                  body = source[start:end+2]
+                      end = len(source)
+                  body = source[start:end]
                   for old, new in replacements:
                       if old not in body:
                           raise SystemExit("Expected action missing in " + name + ": " + old)
                       body = body.replace(old, new, 1)
-                  return source[:start] + body + source[end+2:]
+                  return source[:start] + body + source[end:]
               html = patch_function(html, "shortKeyboardAction", [
                   ("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}"),
                   ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}")
