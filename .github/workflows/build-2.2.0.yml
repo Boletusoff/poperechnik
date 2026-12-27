@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.2.6 test (decimal fix)
+name: Build Poperechnik 2.2.7 test (keyboard and formula refinements)
 
 on:
   workflow_dispatch:
@@ -197,6 +197,93 @@ jobs:
           print("Prepared package ID ru.poperechnik.test226 and updated visible table header.")
           PY
           python3 scripts/apply_keyboard_formula_patch.py "$PROJECT_DIR"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile, sys
+          root = Path(sys.argv[1])
+          html_path = root / "app/src/main/assets/www/index.html"
+          h = html_path.read_text(encoding="utf-8")
+          def rep(old, new, label):
+              global h
+              if old not in h: raise SystemExit("Missing patch anchor: " + label)
+              h = h.replace(old, new, 1)
+          start = h.find('<div class="keyboard" id="keyboard"')
+          if start < 0: raise SystemExit("Keyboard container missing")
+          depth = 0; end = -1
+          for m in re.finditer(r'<\s*(/?)div\b[^>]*>', h[start:], re.I):
+              depth += -1 if m.group(1) else 1
+              if depth == 0: end = start + m.end(); break
+          if end < 0: raise SystemExit("Could not balance keyboard markup")
+          keypad = """<div class="keyboard" id="keyboard" role="group" aria-label="Клавиатура Поперечника">
+          <div class="kb-topline"><button class="kb-hide" data-key="hide" type="button" aria-label="Скрыть клавиатуру">⌄</button></div>
+          <div class="kb-layout"><div class="kb-page kb-page-one" id="kbPageOne">
+          <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+          <button class="action" data-key="mem"><span class="key-main">MR</span><span class="key-sub">MS</span><span class="memory-screen" id="memoryScreen" hidden></span></button>
+          <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button><button class="sign" data-key="op-mul">×</button>
+          <button data-key="7">7</button><button data-key="8"><span class="key-main">8</span><span class="key-sub">(</span></button><button data-key="9"><span class="key-main">9</span><span class="key-sub">)</span></button><button class="sign" data-key="op-div">÷</button>
+          <button class="soft" data-key="clear"><span class="key-main">C</span><span class="key-sub">MC</span></button><button data-key="0">0</button><button class="sign comma-key" data-key="decimal-history"><span class="key-main">,</span><span class="key-sub">ИСТ</span></button><button class="action" data-key="next">→</button>
+          </div><div class="kb-side"><button class="soft" data-key="delete">⌫</button><button class="sign" data-key="op-add">+</button><button class="sign" data-key="sign"><span class="key-main">−</span><span class="key-sub">±</span></button><button class="sign" data-key="equals">=</button><button class="action" data-key="done" aria-label="Завершить ввод">↵</button></div>
+          <div class="kb-page kb-page-two" id="kbPageTwo" hidden><button data-key="fn-sin">sin</button><button data-key="fn-cos">cos</button><button data-key="fn-tan">tan</button><button data-key="fn-cot">cot</button><button data-key="fn-sqrt">√x</button><button data-key="fn-square">x²</button><button data-key="fn-power">xʸ</button><button data-key="fn-pi">π</button><button data-key="fn-asin">asin</button><button data-key="fn-acos">acos</button><button data-key="fn-atan">atan</button><button data-key="fn-abs">|x|</button><button data-key="fn-recip">1/x</button><button data-key="fn-ln">ln</button><button data-key="fn-log">log</button><button data-key="fn-exp">eˣ</button></div></div></div>"""
+          h = h[:start] + keypad + h[end:]
+          h = re.sub(r"function toast\(msg\)\{.*?\}", "function toast(msg){}", h, count=1)
+          h = re.sub(r'\s+title=("[^"]*"|\\'[^\\']*\\')', "", h)
+          h = re.sub(r'\s+placeholder=("[^"]*"|\\'[^\\']*\\')', "", h)
+          css = """
+          body.kb-open{padding-bottom:calc(min(39vh,330px) + env(safe-area-inset-bottom) + 8px)!important}
+          #keyboard{height:min(39vh,330px)!important;min-height:225px!important;bottom:0!important;padding:7px 8px calc(7px + env(safe-area-inset-bottom))!important;grid-template-rows:minmax(0,1fr)!important;gap:0!important;border-radius:12px 12px 0 0;overflow:visible}
+          #keyboard .kb-topline{position:absolute!important;left:0;right:0;top:0;height:0!important;grid-column:auto;display:block!important;pointer-events:none;z-index:4}
+          #keyboard .kb-topline .kb-hide{position:absolute!important;pointer-events:auto;left:50%!important;top:-19px!important;transform:translateX(-50%)!important;width:68px!important;height:21px!important;min-height:21px!important;border:0!important;border-radius:9px 9px 0 0!important;background:#d5dde1!important;color:#17384b!important;font:700 16px system-ui!important;padding:0!important;box-shadow:0 -1px 2px #142b3b18!important}
+          #keyboard .kb-layout{height:100%;min-height:0}
+          #keyboard .memory-screen{display:block;max-width:92%;min-width:76%;overflow:hidden;white-space:nowrap;margin-top:3px;padding:3px 5px;border:1px solid #86a99a;border-radius:4px;background:#f4fff8;color:#126447;font:700 clamp(12px,3.2vw,16px) ui-monospace,monospace;line-height:1.12;text-align:center}
+          #keyboard .memory-screen[hidden]{display:none!important}
+          #keyboard [data-key="mem"] .key-sub[hidden]{display:none!important}
+          #keyboard .comma-key .key-sub{font-size:.42em;letter-spacing:.02em}
+          #toast{display:none!important}
+          """
+          h = h.replace("</style>", css + "\\n</style>", 1)
+          rep("""function setKeyboardPage(page){keyboardPage=page===2?2:1;const p1=$('kbPageOne'),p2=$('kbPageTwo'),k=$('keyboard'),b=k.querySelector('[data-key="page-toggle"]');if(p1)p1.hidden=keyboardPage!==1;if(p2)p2.hidden=keyboardPage!==2;k.classList.toggle('page-two',keyboardPage===2);if(b)b.textContent=keyboardPage===1?'ƒx':'123';}""",
+              """function setKeyboardPage(page){keyboardPage=page===2?2:1;const p1=$('kbPageOne'),p2=$('kbPageTwo'),k=$('keyboard');if(p1)p1.hidden=keyboardPage!==1;if(p2)p2.hidden=keyboardPage!==2;k.classList.toggle('page-two',keyboardPage===2);}""", "page switch")
+          h = h.replace("if(key==='page-toggle'){setKeyboardPage(keyboardPage===1?2:1);return;}", "", 1)
+          h = h.replace('.keyboard .kb-footer button[data-key="page-toggle"]{font-size:12px}', '', 1)
+          rep("if(key==='done'){if(!el)return;formulaEditTarget=null;const r=+el.dataset.r+1,c=+el.dataset.c;if(r>=state.rows.length)state.rows.push({});setActive(r,c,true);",
+              "if(key==='done'){if(!el)return;formulaEditTarget=null;let r=+el.dataset.r+1;const c=+el.dataset.c;if(r>=state.rows.length)r=state.rows.length-1;setActive(r,c,true);", "Enter row append")
+          rep("function longKeyboardAction(key){if(key==='0'){const el=keyboardCell();if(!el)return;const v=el.value,a=el.selectionStart??v.length,b=el.selectionEnd??a;const current=v.slice(0,a).split(/[^0-9,.]/).pop()||'';if(!/[,.]/.test(current))writeCell(el,v.slice(0,a)+','+v.slice(b),a+1);return;}",
+              "function longKeyboardAction(key){if(key==='delete'){clearCell();return;}", "zero long press")
+          rep("if(!['0','sign','mem','clear','8','9','decimal-history'].includes(key))return;",
+              "if(!['delete','sign','mem','clear','8','9','decimal-history'].includes(key))return;", "long-press key list")
+          rep("function updateMemoryScreen(){const s=$('memoryScreen');if(!s)return;if(mathMemory===null){s.textContent='';s.hidden=true;}else{s.textContent=String(Number(mathMemory.toPrecision(10))).replace('.',',');s.hidden=false;}}",
+              "function updateMemoryScreen(){const s=$('memoryScreen'),sub=$('keyboard').querySelector('[data-key=\\"mem\\"] .key-sub');if(!s)return;if(mathMemory===null){s.textContent='';s.hidden=true;if(sub)sub.hidden=false;}else{s.textContent=String(Number(mathMemory.toPrecision(10))).replace('.',',');s.hidden=false;if(sub)sub.hidden=true;}}", "memory display")
+          oldptr = "$('gridBody').addEventListener('pointerdown',e=>{if(!formulaEditTarget)return;const cell=e.target.closest('input[data-r]');if(!cell)return;e.preventDefault();e.stopImmediatePropagation();insertFormulaCellReference(+cell.dataset.r,+cell.dataset.c);},{capture:true});"
+          if oldptr not in h: raise SystemExit("Missing old formula pointer handler")
+          h = h.replace(oldptr, "", 1)
+          rep("function insertFormulaCellReference(r,c){if(!formulaEditTarget)return;const target=cellInput(formulaEditTarget.r,formulaEditTarget.c);if(!target){formulaEditTarget=null;return;}activeInput=target;const v=target.value,a=target.selectionStart??v.length,b=target.selectionEnd??a,ref=address(r,c);writeCell(target,v.slice(0,a)+ref+v.slice(b),a+ref.length);toast('Добавлена ссылка '+ref+'.');}",
+              "function insertFormulaCellReference(r,c){if(!formulaEditTarget)return;const target=cellInput(formulaEditTarget.r,formulaEditTarget.c);if(!target){formulaEditTarget=null;return;}activeInput=target;const v=target.value,a=Number.isInteger(formulaEditTarget.caret)?formulaEditTarget.caret:(target.selectionStart??v.length),b=target.selectionEnd??a,ref=address(r,c);writeCell(target,v.slice(0,a)+ref+v.slice(b),a+ref.length);formulaEditTarget.caret=a+ref.length;}\\ndocument.addEventListener('pointerdown',e=>{if(!formulaEditTarget)return;const cell=e.target.closest?.('input[data-r][data-c]');if(!cell)return;const r=+cell.dataset.r,c=+cell.dataset.c;if(r===formulaEditTarget.r&&c===formulaEditTarget.c)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();insertFormulaCellReference(r,c);},true);\\ndocument.addEventListener('selectionchange',()=>{if(!formulaEditTarget)return;const target=cellInput(formulaEditTarget.r,formulaEditTarget.c);if(target&&document.activeElement===target)formulaEditTarget.caret=target.selectionStart??target.value.length;});",
+              "formula reference insertion")
+          rep("try{const pos=Math.max(0,Math.min(caret??el.value.length,el.value.length));el.focus();el.setSelectionRange(pos,pos);}catch(e){}}",
+              "try{const pos=Math.max(0,Math.min(caret??el.value.length,el.value.length));el.focus();el.setSelectionRange(pos,pos);if(formulaEditTarget&&formulaEditTarget.r===r&&formulaEditTarget.c===c)formulaEditTarget.caret=pos;}catch(e){}}", "formula caret update")
+          rep("formulaEditTarget={r,c};activeInput=el;toast('Ввод формулы: набери выражение или коснись ячейки для вставки её адреса. Нажми ↵ для завершения.');",
+              "formulaEditTarget={r,c,caret:el.selectionStart??el.value.length};activeInput=el;toast('Ввод формулы: набери выражение или коснись ячейки для вставки её адреса. Нажми ↵ для завершения.');", "formula start caret")
+          if 'updateMemoryScreen();\\nfunction memoryStore()' not in h:
+              rep("}catch(e){}\\nfunction memoryStore()", "}catch(e){}\\nupdateMemoryScreen();\\nfunction memoryStore()", "memory startup refresh")
+          if 'data-key="page-toggle"' in h or 'ƒx' in h or "if(key==='0'){const el=keyboardCell()" in h:
+              raise SystemExit("Legacy page label or zero long-press action remains")
+          if '<span class="key-sub">ИСТ</span>' not in h or 'id="memoryScreen"' not in h:
+              raise SystemExit("New keypad markup incomplete")
+          html_path.write_text(h, encoding="utf-8")
+          build = root / "app/build.gradle"
+          g = build.read_text(encoding="utf-8")
+          g, a = re.subn(r'applicationId\\s+["\\']ru\\.poperechnik\\.test226["\\']', 'applicationId "ru.poperechnik.test227"', g, count=1)
+          g, b = re.subn(r'versionCode\\s+220', 'versionCode 221', g, count=1)
+          g, d = re.subn(r'versionName\\s+["\\']2\\.2\\.6-test["\\']', 'versionName "2.2.7-test"', g, count=1)
+          if (a,b,d) != (1,1,1): raise SystemExit("Could not update 2.2.7 package metadata")
+          build.write_text(g, encoding="utf-8")
+          js = re.findall(r"<script>(.*?)</script>", h, re.S)
+          with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+              f.write(js[-1]); name = f.name
+          subprocess.run(["node", "--check", name], check=True)
+          Path(name).unlink()
+          print("PASS: 2.2.7 keypad, formula, and JavaScript syntax checks")
+          PY
           grep -nE "versionCode|versionName|applicationId" "$BUILD_FILE"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -217,14 +304,14 @@ jobs:
       - name: Upload prepared source project for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.2.6-prepared-source
+          name: Poperechnik-2.2.7-prepared-source
           path: ${{ steps.prepare.outputs.project_dir }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.2.6-test-apk
+          name: Poperechnik-2.2.7-test-apk
           path: ${{ steps.prepare.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -238,25 +325,25 @@ jobs:
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/poperechnik-release"
-          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.6_TEST.apk"
-          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.6_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
+          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.7_TEST.apk"
+          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.7_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
           git fetch origin main
           git checkout -B main origin/main
-          mkdir -p versions/2.2.6
-          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.6/
-          cat > versions/2.2.6/README.md <<'EOF'
-          # Поперечник 2.2.6 — тестовая сборка
+          mkdir -p versions/2.2.7
+          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.7/
+          cat > versions/2.2.7/README.md <<'EOF'
+          # Поперечник 2.2.7 — тестовая сборка
 
           Это отдельная тестовая сборка для установки рядом с прежними версиями.
 
           - **APK:** [Poperechnik_2.2.6_TEST.apk](Poperechnik_2.2.6_TEST.apk)
           - **Android-проект:** [Poperechnik_Android_project_v2.2.6_TEST.zip](Poperechnik_Android_project_v2.2.6_TEST.zip)
-          - **applicationId:** `ru.poperechnik.test226`
-          - **versionName:** `2.2.6-test`
+          - **applicationId:** `ru.poperechnik.test227`
+          - **versionName:** `2.2.7-test`
 
           В этой сборке убраны буквенные обозначения столбцов A, B, C…; подпись приложения изменена на «Поперечник: инженерные расчёты».
           EOF
-          if ! grep -q '## 2.2.6 — тестовая сборка' versions/README.md; then
+          if ! grep -q '## 2.2.7 — тестовая сборка' versions/README.md; then
             {
               printf '%s\n\n' '## 2.2.6 — тестовая сборка' '- [Папка версии](2.2.6/)' '- [Тестовый APK](2.2.6/Poperechnik_2.2.6_TEST.apk)' '- [Android-проект ZIP](2.2.6/Poperechnik_Android_project_v2.2.6_TEST.zip)' ''
               cat versions/README.md
@@ -266,5 +353,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add versions/2.2.6 versions/README.md
-          git commit -m "Archive Poperechnik 2.2.5 test release"
+          git commit -m "Archive Poperechnik 2.2.7 test release"
           git push origin main
