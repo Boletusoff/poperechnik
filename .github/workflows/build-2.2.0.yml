@@ -272,9 +272,9 @@ jobs:
           html_path.write_text(h, encoding="utf-8")
           build = root / "app/build.gradle"
           g = build.read_text(encoding="utf-8")
-          g, a = re.subn(r'applicationId\\s+["\\']ru\\.poperechnik\\.test226["\\']', 'applicationId "ru.poperechnik.test227"', g, count=1)
-          g, b = re.subn(r'versionCode\\s+220', 'versionCode 221', g, count=1)
-          g, d = re.subn(r'versionName\\s+["\\']2\\.2\\.6-test["\\']', 'versionName "2.2.7-test"', g, count=1)
+          g, a = re.subn(r"applicationId\s+['\"]ru\.poperechnik\.test226['\"]", 'applicationId "ru.poperechnik.test227"', g, count=1)
+          g, b = re.subn(r"versionCode\s+220", 'versionCode 221', g, count=1)
+          g, d = re.subn(r"versionName\s+['\"]2\.2\.6-test['\"]", 'versionName "2.2.7-test"', g, count=1)
           if (a,b,d) != (1,1,1): raise SystemExit("Could not update 2.2.7 package metadata")
           build.write_text(g, encoding="utf-8")
           js = re.findall(r"<script>(.*?)</script>", h, re.S)
