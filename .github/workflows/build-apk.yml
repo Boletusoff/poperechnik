@@ -1,4 +1,5 @@
 # Build workflow for the 2.2.8 test patch
+# Triggered when the build workflow or its patch script changes.
 name: Build Poperechnik 2.2.8 test APK
 
 on:
