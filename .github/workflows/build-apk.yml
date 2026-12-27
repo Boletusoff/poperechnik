@@ -1,3 +1,4 @@
+# Build workflow for the 2.2.8 test patch
 name: Build Poperechnik 2.2.8 test APK
 
 on:
@@ -16,22 +17,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
       - name: Prepare project 2.2.8 from the verified 2.2.7 source
         id: project
         shell: bash
@@ -48,18 +44,15 @@ jobs:
           python3 "$RUNNER_TEMP/prepare_228.py" "$PROJECT_DIR"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
-
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
-
       - name: Package source project
         shell: bash
         run: |
           set -euo pipefail
           cd "${{ steps.project.outputs.dir }}"
           zip -qr "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.2.8_TEST.zip" . -x "*/build/*" ".gradle/*"
-
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
@@ -67,7 +60,6 @@ jobs:
           path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
       - name: Upload Android project
         uses: actions/upload-artifact@v4
         with:
