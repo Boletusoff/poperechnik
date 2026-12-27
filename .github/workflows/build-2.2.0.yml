@@ -213,6 +213,13 @@ jobs:
       - name: Build isolated debug APK
         working-directory: ${{ steps.prepare.outputs.project_dir }}
         run: gradle --no-daemon assembleDebug
+      - name: Upload prepared source project for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.2.5-prepared-source
+          path: ${{ steps.prepare.outputs.project_dir }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify keypad opens on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
