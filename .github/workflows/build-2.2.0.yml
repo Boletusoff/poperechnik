@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.2.4 test
+name: Build Poperechnik 2.2.5 test
 
 on:
   workflow_dispatch:
@@ -38,10 +38,10 @@ jobs:
           root = pathlib.Path(sys.argv[1])
           build = pathlib.Path(sys.argv[2])
           s = build.read_text()
-          s2, n = re.subn(r'(applicationId\s*[=]?\s*["\'])ru\.poperechnik\.app(["\'])', r'\1ru.poperechnik.test224\2', s, count=1)
+          s2, n = re.subn(r'(applicationId\s*[=]?\s*["\'])ru\.poperechnik\.app(["\'])', r'\1ru.poperechnik.test225\2', s, count=1)
           if n != 1:
               raise SystemExit("Expected applicationId ru.poperechnik.app exactly once; refusing unsafe edit")
-          s2, vn = re.subn(r'(versionName\s+["\'])[^"\']+(["\'])', r'\g<1>2.2.4-test\2', s2, count=1)
+          s2, vn = re.subn(r'(versionName\s+["\'])[^"\']+(["\'])', r'\g<1>2.2.5-test\2', s2, count=1)
           if vn != 1:
               raise SystemExit("Could not update versionName")
           build.write_text(s2)
@@ -95,6 +95,16 @@ jobs:
                 <div class="kb-footer"><button class="soft" data-key="history">ИСТ</button><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
               </div>"""
               html = html[:start] + keypad + html[end:]
+              # The replacement keypad intentionally has no second page. The old
+              # setKeyboardPage() dereferenced kbPageTwo before showKeyboard() could
+              # add the .open class, aborting every attempt to display the keypad.
+              old_page = "function setKeyboardPage(page){keyboardPage=page===2?2:1;$('kbPageOne').hidden=keyboardPage!==1;$('kbPageTwo').hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key=\\"page-toggle\\"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"
+              new_page = "function setKeyboardPage(page){keyboardPage=page===2?2:1;const p1=$('kbPageOne'),p2=$('kbPageTwo');if(p1)p1.hidden=keyboardPage!==1;if(p2)p2.hidden=keyboardPage!==2;const b=$('keyboard').querySelector('[data-key=\\"page-toggle\\"]');if(b)b.textContent=keyboardPage===1?'123 / ОПЕР.':'ОПЕР. / 123';}"
+              if html.count(old_page) != 1:
+                  raise SystemExit("Expected legacy two-page setKeyboardPage function exactly once")
+              html = html.replace(old_page, new_page, 1)
+              if "$('kbPageTwo').hidden" in html:
+                  raise SystemExit("Unsafe kbPageTwo dereference remains")
               html = html.replace("if(key==='op-open'){insertOperator(')');return;}"+chr(10)+" ", "", 1)
               def patch_function(source, name, replacements):
                   marker = "function " + name + "(key){"
@@ -130,6 +140,38 @@ jobs:
               if "if(key==='mem'){memoryRecall();return;}" not in html or "if(key==='mem'){memoryStore();return;}" not in html:
                   raise SystemExit("MR/MS handlers are not correct")
               p.write_text(html)
+              # Functional regression test: invoke the real setKeyboardPage() and
+              # showKeyboard() functions with the actual one-page keyboard DOM shape.
+              import subprocess, textwrap
+              page_start = html.find("function setKeyboardPage(")
+              show_start = html.find("function showKeyboard(")
+              hide_start = html.find("function hideKeyboard(")
+              if min(page_start, show_start, hide_start) < 0:
+                  raise SystemExit("Keyboard show/hide functions are missing")
+              page_end = html.find("\\nfunction ", page_start + 10)
+              show_end = html.find("\\nfunction ", show_start + 10)
+              if page_end < 0 or show_end < 0:
+                  raise SystemExit("Could not isolate keyboard activation functions")
+              page_fn = html[page_start:page_end]
+              show_fn = html[show_start:show_end]
+              harness = """
+              let keyboardPage=1, activeInput=null;
+              const state={active:{r:0,c:0},columns:[{type:'number'}]};
+              const keyboard={opened:false,classList:{add(v){if(v==='open')keyboard.opened=true;}},querySelector(){return null;}};
+              const nodes={kbPageOne:{hidden:false},keyboard};
+              function $(id){return nodes[id]||null;}
+              function cellInput(){return {isConnected:true,dataset:{c:'0'}};}
+              const window={};
+              """ + page_fn + "\\n" + show_fn + """
+              showKeyboard({isConnected:true,dataset:{c:'0'}});
+              if(!keyboard.opened) throw new Error('showKeyboard did not add .open');
+              if(nodes.kbPageOne.hidden) throw new Error('main keyboard page unexpectedly hidden');
+              console.log('PASS: showKeyboard opens the one-page keypad without kbPageTwo');
+              """
+              test_file = root / "keyboard_activation_test.js"
+              test_file.write_text(harness)
+              subprocess.run(["node", str(test_file)], check=True)
+              test_file.unlink()
               css = """
           #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:7px 8px calc(7px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 30px;gap:6px;background:#e8edf0}
           #keyboard .kb-layout{display:grid;grid-template-columns:minmax(0,4fr) minmax(48px,1fr);gap:6px;min-height:0}
@@ -151,7 +193,7 @@ jobs:
               p.write_text(html)
           print("Installed the 5-column keyboard with C / MC clear key.")
           
-          print("Prepared package ID ru.poperechnik.test224 and updated visible table header.")
+          print("Prepared package ID ru.poperechnik.test225 and updated visible table header.")
           PY
           grep -nE "versionCode|versionName|applicationId" "$BUILD_FILE"
       - name: Set up JDK 17
@@ -173,12 +215,12 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.2.4-test-apk
+          name: Poperechnik-2.2.5-test-apk
           path: ${{ steps.prepare.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Archive version 2.2.4 in versions folder on main
+      - name: Archive version 2.2.5 in versions folder on main
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.prepare.outputs.project_dir }}
@@ -187,33 +229,33 @@ jobs:
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/poperechnik-release"
-          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.4_TEST.apk"
-          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.4_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
+          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.5_TEST.apk"
+          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.5_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
           git fetch origin main
           git checkout -B main origin/main
-          mkdir -p versions/2.2.4
-          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.4/
-          cat > versions/2.2.4/README.md <<'EOF'
-          # Поперечник 2.2.4 — тестовая сборка
+          mkdir -p versions/2.2.5
+          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.5/
+          cat > versions/2.2.5/README.md <<'EOF'
+          # Поперечник 2.2.5 — тестовая сборка
 
           Это отдельная тестовая сборка для установки рядом с прежними версиями.
 
-          - **APK:** [Poperechnik_2.2.4_TEST.apk](Poperechnik_2.2.4_TEST.apk)
-          - **Android-проект:** [Poperechnik_Android_project_v2.2.4_TEST.zip](Poperechnik_Android_project_v2.2.4_TEST.zip)
-          - **applicationId:** `ru.poperechnik.test224`
-          - **versionName:** `2.2.4-test`
+          - **APK:** [Poperechnik_2.2.5_TEST.apk](Poperechnik_2.2.5_TEST.apk)
+          - **Android-проект:** [Poperechnik_Android_project_v2.2.5_TEST.zip](Poperechnik_Android_project_v2.2.5_TEST.zip)
+          - **applicationId:** `ru.poperechnik.test225`
+          - **versionName:** `2.2.5-test`
 
           В этой сборке убраны буквенные обозначения столбцов A, B, C…; подпись приложения изменена на «Поперечник: инженерные расчёты».
           EOF
-          if ! grep -q '## 2.2.4 — тестовая сборка' versions/README.md; then
+          if ! grep -q '## 2.2.5 — тестовая сборка' versions/README.md; then
             {
-              printf '%s\n\n' '## 2.2.4 — тестовая сборка' '- [Папка версии](2.2.4/)' '- [Тестовый APK](2.2.4/Poperechnik_2.2.4_TEST.apk)' '- [Android-проект ZIP](2.2.4/Poperechnik_Android_project_v2.2.4_TEST.zip)' ''
+              printf '%s\n\n' '## 2.2.5 — тестовая сборка' '- [Папка версии](2.2.5/)' '- [Тестовый APK](2.2.5/Poperechnik_2.2.5_TEST.apk)' '- [Android-проект ZIP](2.2.5/Poperechnik_Android_project_v2.2.5_TEST.zip)' ''
               cat versions/README.md
             } > "$RUNNER_TEMP/versions-README.md"
             cp "$RUNNER_TEMP/versions-README.md" versions/README.md
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add versions/2.2.4 versions/README.md
-          git commit -m "Archive Poperechnik 2.2.4 test release"
+          git add versions/2.2.5 versions/README.md
+          git commit -m "Archive Poperechnik 2.2.5 test release"
           git push origin main
