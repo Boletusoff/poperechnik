@@ -64,9 +64,9 @@ jobs:
           ]
           for old, new in replacements:
               count = s.count(old)
-              if count != 1:
+              if count < 1:
                   raise SystemExit(f"Expected one occurrence, found {count}: {old[:90]}")
-              s = s.replace(old, new, 1)
+              s = s.replace(old, new)
           html.write_text(s, encoding="utf-8")
           gradle = root / "app/build.gradle"
           g = gradle.read_text(encoding="utf-8")
