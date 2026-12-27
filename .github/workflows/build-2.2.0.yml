@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.2.2 test
+name: Build Poperechnik 2.2.3 test
 
 on:
   workflow_dispatch:
@@ -32,10 +32,10 @@ jobs:
           root = pathlib.Path(sys.argv[1])
           build = pathlib.Path(sys.argv[2])
           s = build.read_text()
-          s2, n = re.subn(r'(applicationId\s*[=]?\s*["\'])ru\.poperechnik\.app(["\'])', r'\1ru.poperechnik.test222\2', s, count=1)
+          s2, n = re.subn(r'(applicationId\s*[=]?\s*["\'])ru\.poperechnik\.app(["\'])', r'\1ru.poperechnik.test223\2', s, count=1)
           if n != 1:
               raise SystemExit("Expected applicationId ru.poperechnik.app exactly once; refusing unsafe edit")
-          s2, vn = re.subn(r'(versionName\s+["\'])[^"\']+(["\'])', r'\g<1>2.2.2-test\2', s2, count=1)
+          s2, vn = re.subn(r'(versionName\s+["\'])[^"\']+(["\'])', r'\g<1>2.2.3-test\2', s2, count=1)
           if vn != 1:
               raise SystemExit("Could not update versionName")
           build.write_text(s2)
@@ -89,9 +89,36 @@ jobs:
                 <div class="kb-footer"><button class="soft" data-key="history">ИСТ</button><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
               </div>"""
               html = html[:start] + keypad + html[end:]
+              action_fixes = [
+                  ("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}"),
+                  ("if(key==='mem'){memoryRecall();return;}", "if(key==='mem'){memoryStore();return;}"),
+                  ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}"),
+                  ("if(key==='sign'){setSign('-');return;}", "if(key==='sign'){const el=keyboardCell();const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;}"),
+                  ("if(key==='op-open'){insertOperator(')');return;}", "if(key==='op-open'){insertOperator(')');return;}"),
+                  ("['0','sign','mem','clear']", "['0','sign','mem','clear','op-open']")
+              ]
+              # Apply the memory actions as targeted single replacements, accounting for their old order.
+              if "if(key==='mem'){memoryStore();return;}" not in html or "if(key==='mem'){memoryRecall();return;}" not in html:
+                  raise SystemExit("Expected both memory press handlers; refusing a partial keyboard fix")
+              html = html.replace("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}", 1)
+              html = html.replace("if(key==='mem'){memoryRecall();return;}", "if(key==='mem'){memoryStore();return;}", 1) if html.count("if(key==='mem'){memoryRecall();return;}") > 1 else html
+              if "if(key==='sign'){setSign('+');return;}" in html:
+                  html = html.replace("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}", 1)
+              if "if(key==='sign'){setSign('-');return;}" in html:
+                  html = html.replace("if(key==='sign'){setSign('-');return;}", "if(key==='sign'){const el=keyboardCell();const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;}", 1)
+              if "if(key==='op-open'){insertOperator(')');return;}" not in html:
+                  marker = "const operators={'op-add':'+','op-sub':'-','op-mul':'*','op-div':'/','op-open':'(','op-close':')'};"
+                  if marker in html:
+                      html = html.replace(marker, "if(key==='op-open'){insertOperator(')');return;}\n "+marker, 1)
+              if "['0','sign','mem','clear']" in html:
+                  html = html.replace("['0','sign','mem','clear']", "['0','sign','mem','clear','op-open']", 1)
+              if "if(key==='mem'){memoryRecall();return;}" not in html or "if(key==='mem'){memoryStore();return;}" not in html:
+                  raise SystemExit("Memory MR/MS handlers were not installed as expected")
+              if "const v=(el?.value||'').trim();setSign(v.startsWith('-')?'+':'-');return;" not in html:
+                  raise SystemExit("± long-press action was not installed")
+              p.write_text(html)
               css = """
-          #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 30px;gap:6px;background:#e8edf0}
-          #keyboard.open{display:grid}
+          #keyboard{height:min(44vh,410px);box-sizing:border-box;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:6px;background:#e8edf0}
           #keyboard .kb-layout{display:grid;grid-template-columns:minmax(0,4fr) minmax(48px,1fr);gap:6px;min-height:0}
           #keyboard .kb-page-one{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:6px;min-height:0;min-width:0}
           #keyboard .kb-side{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:6px;min-width:0}
@@ -104,7 +131,6 @@ jobs:
           #keyboard button[data-key="done"]{background:#008f32;color:#fff;font-size:clamp(30px,7vw,42px)}
           #keyboard .kb-footer{display:flex;gap:6px;justify-content:flex-end}
           #keyboard .kb-footer button{font-size:12px;border-radius:7px;padding:2px 12px}
-          body.kb-open{padding-bottom:calc(min(44vh,410px) + 10px)!important}
           """
               if "</style>" not in html:
                   raise SystemExit("Stylesheet closing tag not found")
@@ -112,7 +138,7 @@ jobs:
               p.write_text(html)
           print("Installed the 5-column keyboard with C / MC clear key.")
           
-          print("Prepared package ID ru.poperechnik.test222 and updated visible table header.")
+          print("Prepared package ID ru.poperechnik.test223 and updated visible table header.")
           PY
           grep -nE "versionCode|versionName|applicationId" "$BUILD_FILE"
       - name: Set up JDK 17
@@ -134,12 +160,12 @@ jobs:
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.2.2-test-apk
+          name: Poperechnik-2.2.3-test-apk
           path: ${{ steps.prepare.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Archive version 2.2.2 in versions folder on main
+      - name: Archive version 2.2.3 in versions folder on main
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.prepare.outputs.project_dir }}
@@ -148,33 +174,33 @@ jobs:
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/poperechnik-release"
-          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.2_TEST.apk"
-          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.2_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
+          cp "$APK" "$RUNNER_TEMP/poperechnik-release/Poperechnik_2.2.3_TEST.apk"
+          (cd "$(dirname "$PROJECT_DIR")" && zip -qr "$RUNNER_TEMP/poperechnik-release/Poperechnik_Android_project_v2.2.3_TEST.zip" "$(basename "$PROJECT_DIR")" -x '*/.gradle/*' '*/build/*')
           git fetch origin main
           git checkout -B main origin/main
-          mkdir -p versions/2.2.2
-          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.2/
-          cat > versions/2.2.2/README.md <<'EOF'
-          # Поперечник 2.2.2 — тестовая сборка
+          mkdir -p versions/2.2.3
+          cp "$RUNNER_TEMP/poperechnik-release/"* versions/2.2.3/
+          cat > versions/2.2.3/README.md <<'EOF'
+          # Поперечник 2.2.3 — тестовая сборка
 
           Это отдельная тестовая сборка для установки рядом с прежними версиями.
 
-          - **APK:** [Poperechnik_2.2.2_TEST.apk](Poperechnik_2.2.2_TEST.apk)
-          - **Android-проект:** [Poperechnik_Android_project_v2.2.2_TEST.zip](Poperechnik_Android_project_v2.2.2_TEST.zip)
-          - **applicationId:** `ru.poperechnik.test222`
-          - **versionName:** `2.2.2-test`
+          - **APK:** [Poperechnik_2.2.3_TEST.apk](Poperechnik_2.2.3_TEST.apk)
+          - **Android-проект:** [Poperechnik_Android_project_v2.2.3_TEST.zip](Poperechnik_Android_project_v2.2.3_TEST.zip)
+          - **applicationId:** `ru.poperechnik.test223`
+          - **versionName:** `2.2.3-test`
 
           В этой сборке убраны буквенные обозначения столбцов A, B, C…; подпись приложения изменена на «Поперечник: инженерные расчёты».
           EOF
-          if ! grep -q '## 2.2.2 — тестовая сборка' versions/README.md; then
+          if ! grep -q '## 2.2.3 — тестовая сборка' versions/README.md; then
             {
-              printf '%s\n\n' '## 2.2.2 — тестовая сборка' '- [Папка версии](2.2.2/)' '- [Тестовый APK](2.2.2/Poperechnik_2.2.2_TEST.apk)' '- [Android-проект ZIP](2.2.2/Poperechnik_Android_project_v2.2.2_TEST.zip)' ''
+              printf '%s\n\n' '## 2.2.3 — тестовая сборка' '- [Папка версии](2.2.3/)' '- [Тестовый APK](2.2.3/Poperechnik_2.2.3_TEST.apk)' '- [Android-проект ZIP](2.2.3/Poperechnik_Android_project_v2.2.3_TEST.zip)' ''
               cat versions/README.md
             } > "$RUNNER_TEMP/versions-README.md"
             cp "$RUNNER_TEMP/versions-README.md" versions/README.md
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add versions/2.2.2 versions/README.md
-          git commit -m "Archive Poperechnik 2.2.2 test release"
+          git add versions/2.2.3 versions/README.md
+          git commit -m "Archive Poperechnik 2.2.3 test release"
           git push origin main
