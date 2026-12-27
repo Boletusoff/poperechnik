@@ -255,9 +255,11 @@ jobs:
           mem_old = """function updateMemoryScreen(){const s=$('memoryScreen');if(!s)return;if(mathMemory===null){s.textContent='';s.hidden=true;}else{s.textContent=String(Number(mathMemory.toPrecision(10))).replace('.',',');s.hidden=false;}}"""
           mem_new = """function updateMemoryScreen(){const s=$('memoryScreen'),sub=$('keyboard').querySelector('[data-key="mem"] .key-sub');if(!s)return;if(mathMemory===null){s.textContent='';s.hidden=true;if(sub)sub.hidden=false;}else{s.textContent=String(Number(mathMemory.toPrecision(10))).replace('.',',');s.hidden=false;if(sub)sub.hidden=true;}}"""
           rep(mem_old, mem_new, "memory display")
-          persist_old = """function persistMathMemory(){try{if(mathMemory===null)localStorage.removeItem('poperechnik.math.memory.v1');else localStorage.setItem('poperechnik.math.memory.v1',String(mathMemory));}catch(e){toast('Не удалось сохранить память калькулятора.');}updateMemoryScreen();}"""
-          persist_new = persist_old + chr(10) + """try{const savedMemory=localStorage.getItem('poperechnik.math.memory.v1');if(savedMemory!==null&&Number.isFinite(Number(savedMemory)))mathMemory=Number(savedMemory);}catch(e){}""" + chr(10) + "updateMemoryScreen();"
-          rep(persist_old, persist_new, "memory startup restore")
+          startup_restore = """try{const savedMemory=localStorage.getItem('poperechnik.math.memory.v1');if(savedMemory!==null&&Number.isFinite(Number(savedMemory)))mathMemory=Number(savedMemory);}catch(e){}"""
+          if "const savedMemory=localStorage.getItem('poperechnik.math.memory.v1')" not in h:
+              h = h.replace("function memoryStore()", startup_restore + chr(10) + "updateMemoryScreen();" + chr(10) + "function memoryStore()", 1)
+          elif h.count("updateMemoryScreen();") < 2:
+              h = h.replace("function memoryStore()", "updateMemoryScreen();" + chr(10) + "function memoryStore()", 1)
           oldptr = "$('gridBody').addEventListener('pointerdown',e=>{if(!formulaEditTarget)return;const cell=e.target.closest('input[data-r]');if(!cell)return;e.preventDefault();e.stopImmediatePropagation();insertFormulaCellReference(+cell.dataset.r,+cell.dataset.c);},{capture:true});"
           if oldptr not in h: raise SystemExit("Missing old formula pointer handler")
           h = h.replace(oldptr, "", 1)
