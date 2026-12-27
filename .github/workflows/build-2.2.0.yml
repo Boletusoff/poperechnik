@@ -89,6 +89,7 @@ jobs:
                 <div class="kb-footer"><button class="soft" data-key="history">ИСТ</button><button class="kb-hide" data-key="hide">Скрыть ↓</button></div>
               </div>"""
               html = html[:start] + keypad + html[end:]
+              html = html.replace("if(key==='op-open'){insertOperator(')');return;}"+chr(10)+" ", "", 1)
               def patch_function(source, name, replacements):
                   marker = "function " + name + "(key){"
                   start = source.find(marker)
@@ -105,8 +106,7 @@ jobs:
                   return source[:start] + body + source[end:]
               html = patch_function(html, "shortKeyboardAction", [
                   ("if(key==='mem'){memoryStore();return;}", "if(key==='mem'){memoryRecall();return;}"),
-                  ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}"),
-                  ("if(key==='op-open'){insertOperator(')');return;}\\n ", "")
+                  ("if(key==='sign'){setSign('+');return;}", "if(key==='sign'){setSign('-');return;}")
               ])
               html = patch_function(html, "longKeyboardAction", [
                   ("if(key==='mem'){memoryRecall();return;}", "if(key==='mem'){memoryStore();return;}"),
