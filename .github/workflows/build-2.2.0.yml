@@ -59,10 +59,28 @@ jobs:
               start = html.find('<div class="keyboard" id="keyboard"')
               if start < 0:
                   raise SystemExit("Existing #keyboard container not found")
-              end = html.find('</div>\n<script>', start)
+              # Locate the matching closing </div> by counting nested div tags.
+              depth = 0
+              end = -1
+              for match in re.finditer(r'<\\s*(/?)div\\b[^>]*>', html[start:], re.I):
+                  if match.group(1):
+                      depth -= 1
+                  else:
+                      depth += 1
+                  if depth == 0:
+                      end = start + match.end()
+                      break
               if end < 0:
-                  raise SystemExit("Could not locate end of keyboard container")
-              end += len('</div>')
+                  raise SystemExit("Could not locate balanced end of keyboard container")
+              original_keyboard = html[start:end]
+              print("=== ORIGINAL KEYBOARD MARKUP ===")
+              print(original_keyboard[:6000])
+              print("=== KEYBOARD EVENT HANDLER CONTEXTS ===")
+              for token in ("dataset.key", "data-short", "data-long", "pointerdown", "longPress", "localStorage"):
+                  pos = html.find(token)
+                  if pos >= 0:
+                      print(token + ": " + html[max(0,pos-700):pos+1300])
+              raise SystemExit("Diagnostic stop: inspect original keyboard event system before replacing it")
               keypad = """<div class="keyboard" id="keyboard" role="group" aria-label="Клавиатура Поперечника">
                 <div class="kb-page kb-page-one" id="kbPageOne" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:7px">
                   <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
