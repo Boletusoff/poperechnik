@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.5.1 test APK
+name: Build Poperechnik 2.5.2 test APK
 
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract and verify project 2.5.1
+      - name: Extract and verify project 2.5.2
         id: project
         shell: bash
         run: |
@@ -42,11 +42,43 @@ jobs:
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
           test -s "$PROJECT_DIR/app/build.gradle"
+      - name: Apply keyboard visibility fix for 2.5.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.project.outputs.dir }}" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          html = root / "app/src/main/assets/www/index.html"
+          s = html.read_text(encoding="utf-8")
+          replacements = [
+          ('.row-count-control input{text-align:center;font-size:20px;font-weight:700;}',
+           '.row-count-control input{text-align:center;font-size:20px;font-weight:700;}\n\n/* 2.5.2: рабочая область прокручивается над экранной клавиатурой */\n.grid-scroll{scroll-padding-top:46px;scroll-padding-bottom:12px;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}\n.grid-scroll.keyboard-visible{padding-bottom:var(--grid-keyboard-inset,0px)!important;}\n#keyboard{max-height:58dvh;}'),
+          ('pendingEditBefore=dataSnapshot();activeInput=el;showKeyboard(el);});',
+           'pendingEditBefore=dataSnapshot();activeInput=el;showKeyboard(el);setTimeout(()=>ensureCellVisible(el),120);});'),
+          ("if($('keyboard').classList.contains('open')){hideKeyboard();const focused=document.activeElement;if(focused&&focused.matches&&focused.matches('input[data-r]'))focused.blur();}",
+           ''),
+          ("function showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\"sign\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.station=station?'1':'0';const main=sign.querySelector('.key-main'),sub=sign.querySelector('.key-sub');if(main)main.textContent=station?'+':'−';if(sub){sub.textContent='±';sub.hidden=station;}}setKeyboardPage(1);$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
+           "function syncGridKeyboardInset(){const k=$('keyboard'),open=k.classList.contains('open');if(!open){gridScroll.classList.remove('keyboard-visible');gridScroll.style.removeProperty('--grid-keyboard-inset');return;}const h=Math.ceil(k.getBoundingClientRect().height);gridScroll.style.setProperty('--grid-keyboard-inset',(h+12)+'px');gridScroll.classList.add('keyboard-visible');}\nfunction ensureCellVisible(el){if(!el||!el.isConnected)return;syncGridKeyboardInset();const sc=gridScroll,k=$('keyboard'),sr=sc.getBoundingClientRect(),kr=k.classList.contains('open')?k.getBoundingClientRect():null,cr=el.getBoundingClientRect();const visibleTop=sr.top+4,visibleBottom=Math.min(sr.bottom,kr?kr.top:window.innerHeight)-8;let delta=0;if(cr.bottom>visibleBottom)delta=cr.bottom-visibleBottom;else if(cr.top<visibleTop)delta=cr.top-visibleTop;if(Math.abs(delta)>1)sc.scrollTop+=delta;}\nfunction showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\"sign\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.station=station?'1':'0';const main=sign.querySelector('.key-main'),sub=sign.querySelector('.key-sub');if(main)main.textContent=station?'+':'−';if(sub){sub.textContent='±';sub.hidden=station;}}setKeyboardPage(1);$('keyboard').classList.add('open');document.body.classList.add('kb-open');syncGridKeyboardInset();setTimeout(()=>ensureCellVisible(el),80);if(window.AndroidInput)AndroidInput.setNumericFocused(true);}\nfunction hideKeyboard(){$('keyboard').classList.remove('open');$('keyboard').classList.remove('page-two');document.body.classList.remove('kb-open');syncGridKeyboardInset();activeInput=null;formulaEditTarget=null;if(window.AndroidInput)AndroidInput.setNumericFocused(false);}\nwindow.addEventListener('resize',()=>{if($('keyboard').classList.contains('open')){syncGridKeyboardInset();const el=keyboardCell();setTimeout(()=>ensureCellVisible(el),60);}});if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{if($('keyboard').classList.contains('open')){syncGridKeyboardInset();const el=keyboardCell();setTimeout(()=>ensureCellVisible(el),60);}});gridScroll.addEventListener('scroll',()=>{if($('keyboard').classList.contains('open'))syncGridKeyboardInset();},{passive:true});")
+          ]
+          for old, new in replacements:
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f"Expected one occurrence, found {count}: {old[:90]}")
+              s = s.replace(old, new, 1)
+          html.write_text(s, encoding="utf-8")
+          gradle = root / "app/build.gradle"
+          g = gradle.read_text(encoding="utf-8")
+          g = g.replace('versionCode 226', 'versionCode 227').replace('versionName "2.5.1-test"', 'versionName "2.5.2-test"')
+          if 'versionName "2.5.2-test"' not in g:
+              raise SystemExit("Could not set 2.5.2 version metadata")
+          gradle.write_text(g, encoding="utf-8")
+          PY
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Project Gradle metadata:"
           grep -E "applicationId|versionCode|versionName" "$PROJECT_DIR/app/build.gradle"
-          if ! grep -Fq 'versionName "2.5.1-test"' "$PROJECT_DIR/app/build.gradle"; then
-            echo "::error::Archive filename says 2.5.1, but app/build.gradle does not declare versionName 2.5.1."
+          if ! grep -Fq 'versionName "2.5.2-test"' "$PROJECT_DIR/app/build.gradle"; then
+            echo "::error::Archive filename says 2.5.2, but app/build.gradle does not declare versionName 2.5.2."
             exit 1
           fi
       - name: Check JavaScript syntax
@@ -62,39 +94,39 @@ jobs:
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
-      - name: Archive version 2.5.1 in repository
+      - name: Archive version 2.5.2 in repository
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.1"
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.2"
           mkdir -p "$VERSION_DIR"
-          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.1_TEST.apk"
-          cp "$GITHUB_WORKSPACE/Poperechnik_Android_project_v2.5.1_TEST.zip" "$VERSION_DIR/Poperechnik_Android_project_v2.5.1_TEST.zip"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.2_TEST.apk"
+          cd "${{ steps.project.outputs.dir }}"\n          zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.5.2_TEST.zip" .\n          cd "$GITHUB_WORKSPACE"
           cat > "$VERSION_DIR/README.md" <<'EOF'
-          # Поперечник 2.5.1 — тестовая сборка
+          # Поперечник 2.5.2 — тестовая сборка
 
-          - APK: Poperechnik_2.5.1_TEST.apk
-          - Android-проект: Poperechnik_Android_project_v2.5.1_TEST.zip
+          - APK: Poperechnik_2.5.2_TEST.apk
+          - Android-проект: Poperechnik_Android_project_v2.5.2_TEST.zip
           - Версия проекта проверяется по app/build.gradle перед сборкой.
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$VERSION_DIR"
           if ! git diff --cached --quiet; then
-            git commit -m "Archive Poperechnik 2.5.1 test build"
+            git commit -m "Archive Poperechnik 2.5.2 test build"
             git push
           fi
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.1-test-apk
+          name: Poperechnik-2.5.2-test-apk
           path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload Android project
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.1-source
-          path: versions/2.5.1/Poperechnik_Android_project_v2.5.1_TEST.zip
+          name: Poperechnik-2.5.2-source
+          path: versions/2.5.2/Poperechnik_Android_project_v2.5.2_TEST.zip
           if-no-files-found: error
           retention-days: 14
