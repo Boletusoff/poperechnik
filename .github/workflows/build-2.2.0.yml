@@ -226,8 +226,8 @@ jobs:
           <div class="kb-page kb-page-two" id="kbPageTwo" hidden><button data-key="fn-sin">sin</button><button data-key="fn-cos">cos</button><button data-key="fn-tan">tan</button><button data-key="fn-cot">cot</button><button data-key="fn-sqrt">√x</button><button data-key="fn-square">x²</button><button data-key="fn-power">xʸ</button><button data-key="fn-pi">π</button><button data-key="fn-asin">asin</button><button data-key="fn-acos">acos</button><button data-key="fn-atan">atan</button><button data-key="fn-abs">|x|</button><button data-key="fn-recip">1/x</button><button data-key="fn-ln">ln</button><button data-key="fn-log">log</button><button data-key="fn-exp">eˣ</button></div></div></div>"""
           h = h[:start] + keypad + h[end:]
           h = re.sub(r"function toast\(msg\)\{.*?\}", "function toast(msg){}", h, count=1)
-          h = re.sub(r'\s+title=("[^"]*"|\\'[^\\']*\\')', "", h)
-          h = re.sub(r'\s+placeholder=("[^"]*"|\\'[^\\']*\\')', "", h)
+          h = re.sub(r'\s+title="[^"]*"', "", h)
+          h = re.sub(r'\s+placeholder="[^"]*"', "", h)
           css = """
           body.kb-open{padding-bottom:calc(min(39vh,330px) + env(safe-area-inset-bottom) + 8px)!important}
           #keyboard{height:min(39vh,330px)!important;min-height:225px!important;bottom:0!important;padding:7px 8px calc(7px + env(safe-area-inset-bottom))!important;grid-template-rows:minmax(0,1fr)!important;gap:0!important;border-radius:12px 12px 0 0;overflow:visible}
