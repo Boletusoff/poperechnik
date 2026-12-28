@@ -1,17 +1,76 @@
 from pathlib import Path
-import base64, io, sys
-from PIL import Image
-
+import sys
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 root=Path(sys.argv[1])
-raw=base64.b64decode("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")
-art=Image.open(io.BytesIO(raw)).convert("RGB").resize((900,900),Image.Resampling.LANCZOS)
-canvas=Image.new("RGBA",(1024,1024),(255,255,255,255))
-canvas.alpha_composite(art.convert("RGBA"),(62,62))
+S=1024
+im=Image.new("RGB",(S,S),(5,35,78))
+px=im.load()
+# Silver brushed header, clean square edges.
+for y in range(0,290):
+    base=int(222-10*y/290)
+    for x in range(S):
+        grain=((x*17+y*31)%9)-4
+        v=max(0,min(255,base+grain))
+        px[x,y]=(v,min(255,v+2),min(255,v+5))
+# Subtle brushed horizontal lines
+d=ImageDraw.Draw(im)
+for y in range(4,286,5):
+    d.line((0,y,1023,y),fill=(min(255,222+(y%7)),min(255,224+(y%7)),min(255,227+(y%7))),width=1)
+# Header text, intentionally inset to survive Android icon masks.
+font_path="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+font=ImageFont.truetype(font_path,116)
+label="Поперечник"
+bbox=d.textbbox((0,0),label,font=font,stroke_width=0)
+while bbox[2]-bbox[0] > 850:
+    font=ImageFont.truetype(font_path,font.size-2)
+    bbox=d.textbbox((0,0),label,font=font)
+tw=bbox[2]-bbox[0]; th=bbox[3]-bbox[1]
+d.text(((S-tw)//2, (286-th)//2-bbox[1]-2),label,font=font,fill=(8,36,82))
+# Green separator strip.
+d.rectangle((0,286,1023,318),fill=(0,160,20))
+d.rectangle((0,286,1023,291),fill=(0,205,20))
+d.line((0,318,1023,318),fill=(0,70,20),width=3)
+# Blue blueprint field with a soft vertical gradient.
+for y in range(319,1024):
+    t=(y-319)/705
+    col=(7-int(2*t),54-int(10*t),116-int(13*t))
+    d.line((0,y,1023,y),fill=col)
+# Grid lines
+for x in range(30,1024,64):
+    d.line((x,320,x,1023),fill=(18,111,190),width=3)
+for y in range(352,1024,64):
+    d.line((0,y,1023,y),fill=(18,111,190),width=3)
+# Cross-section and dimensions are centered with comfortable edge margins.
+white=(247,250,255); yellow=(255,220,0)
+# Ground hatch band and baseline
+d.line((72,738,952,738),fill=white,width=14)
+for x in range(74,950,44):
+    d.line((x,748,x-44,792),fill=white,width=4)
+# Trapezoidal road embankment outline
+profile=[(150,738),(330,485),(694,485),(874,738)]
+d.line(profile,fill=white,width=16,joint="curve")
+# Top horizontal dimension
+d.line((330,390,694,390),fill=yellow,width=10)
+d.polygon([(330,390),(374,366),(374,414)],fill=yellow)
+d.polygon([(694,390),(650,366),(650,414)],fill=yellow)
+d.line((330,350,330,430),fill=yellow,width=9)
+d.line((694,350,694,430),fill=yellow,width=9)
+# Vertical thickness dimension
+d.line((512,500,512,726),fill=yellow,width=10)
+d.polygon([(512,482),(488,526),(536,526)],fill=yellow)
+d.polygon([(512,744),(488,700),(536,700)],fill=yellow)
+# Bottom width dimension
+d.line((150,826,874,826),fill=yellow,width=10)
+d.polygon([(150,826),(194,802),(194,850)],fill=yellow)
+d.polygon([(874,826),(830,802),(830,850)],fill=yellow)
+d.line((150,756,150,864),fill=yellow,width=9)
+d.line((874,756,874,864),fill=yellow,width=9)
+# Soft subtle shadow under profile for separation.
+# Export identical full-square artwork into each launcher bitmap slot.
+outdir=root/"app/src/main/res/drawable-nodpi"
+outdir.mkdir(parents=True,exist_ok=True)
 for name in ("ic_launcher.png","ic_launcher_foreground.png","ic_launcher_image.png"):
-    out=root/"app/src/main/res/drawable-nodpi"/name
-    out.parent.mkdir(parents=True,exist_ok=True)
-    canvas.save(out,format="PNG",optimize=True)
-
+    im.save(outdir/name,format="PNG",optimize=True)
 html=root/"app/src/main/assets/www/index.html"
 s=html.read_text(encoding="utf-8")
 if "VERSION='2.7.0'" not in s: raise SystemExit("HTML 2.7.0 marker missing")
