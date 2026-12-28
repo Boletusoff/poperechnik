@@ -93,9 +93,11 @@ jobs:
           node - "$PROJECT_DIR/app/src/main/assets/www/index.html" <<'JS'
           const fs=require('fs');
           const html=fs.readFileSync(process.argv[2],'utf8');
-          const fn=html.match(/function getVisibleRowCount\(\)\{[\s\S]*?\}/);
-          if(!fn) throw new Error('visible row helper missing');
-          const test=new Function('state',fn[0]+';return getVisibleRowCount();');
+          const start=html.indexOf('function getVisibleRowCount()');
+          const end=html.indexOf('\\nfunction render()',start);
+          if(start<0||end<0) throw new Error('visible row helper missing');
+          const fn=html.slice(start,end).trim();
+          const test=new Function('state',fn+';return getVisibleRowCount();');
           const columns=[{id:'value',computed:false}];
           let state={columns,rows:Array.from({length:16},()=>({})),active:{r:15},manualVisibleRows:0};
           if(test(state)!==1) throw new Error('empty table should show one row');
