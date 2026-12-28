@@ -78,10 +78,10 @@ jobs:
                        "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;$('gridBody').querySelectorAll('tr.row-selected').forEach(x=>x.classList.remove('row-selected'));const r=+inp.dataset.r,c=+inp.dataset.c;",
                        "clear row selection")
           replace_once('state.columns.map((c,i)=>`<th data-col="${i}" style="min-width:${c.width||130}px"><span class="col-name">${esc(c.name)}</span></th>`)',
-                       'state.columns.map((c,i)=>`<th data-col="${i}" class="${c.computed?\'computed-col\':\'editable-col\'}"><span class="col-name">${esc(c.name)}</span></th>`)',
+                       'state.columns.map((c,i)=>`<th data-col="${i}" class="${c.computed?\'computed-col\':\'editable-col\'}" style="width:${c.width||130}px"><span class="col-name">${esc(c.name)}</span></th>`)',
                        "header cell classes")
           replace_once('return `<td class="${cl}" data-r="${r}" data-c="${i}" style="min-width:${c.width||130}px">${handle}<input',
-                       'return `<td class="${cl} ${c.computed?\'computed-col\':\'editable-col\'}" data-r="${r}" data-c="${i}">${handle}<input',
+                       'return `<td class="${cl} ${c.computed?\'computed-col\':\'editable-col\'}" data-r="${r}" data-c="${i}" style="width:${c.width||130}px">${handle}<input',
                        "body cell classes")
 
           start = "document.addEventListener('pointerup',e=>{if(!fillDrag)return;const drag=fillDrag;fillDrag=null;"
@@ -108,7 +108,7 @@ jobs:
                        "const drag = fillDrag ? fillDrag : null;", "fill drag preview")
 
           css = """/* Согласованные исправления 2.6.0 */
-          .grid th,.grid td{min-width:58px!important;width:auto!important}
+          .grid th,.grid td{min-width:58px!important}
           .grid th:first-child,.grid td:first-child{position:sticky!important;left:0!important;z-index:8!important}
           .grid th:first-child{top:0!important;z-index:10!important}
           .grid th:nth-child(2){position:sticky!important;top:0!important;left:auto!important;z-index:6!important;background:#edf3f6!important;box-shadow:none!important}
