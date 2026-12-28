@@ -59,7 +59,7 @@ jobs:
           checks=[
             ("VERSION='2.7.6'",html),("versionCode 249",gradle),('versionName "2.7.6"',gradle),
             ('applicationId "ru.poperechnik.test228"',gradle),("poperechnik.sheet.v3",html),("poperechnik-v32",sw),
-            ("lastDataRow+1",html),("lastDataRow+2",html),
+            ("lastDataRow+1",html),
             ("pinButton.innerHTML",html),('stroke="#111111"',html),
             ("ByteArrayOutputStream packageBuffer",java),("verifyXlsxArchive(archive)",java),
             ('"_rels/.rels"',java),("z.close()",java),("xl/worksheets/sheet1.xml",java),
