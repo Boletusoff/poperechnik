@@ -19,29 +19,27 @@ jobs:
           unzip -q versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip -d "$RUNNER_TEMP/src"
           HTML="$(find "$RUNNER_TEMP/src" -path '*/app/src/main/assets/www/index.html' -print -quit)"
           test -s "$HTML"
-          python3 - "$HTML" <<'PY'
+          python3 - "$HTML" "$RUNNER_TEMP/src" <<'PY'
           import pathlib,re,sys
           p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
           print("HTML_BYTES",len(s))
-          patterns=[
-            r"function\\s+(?:valueAt|workbookFormulaValue|formulaFor|refreshFormulaRows|rowInputsComplete|displayCellValue|parseStation|formatStation|render|renderGrid|fill|autoFill|startPinch|handleTouch)[\\s\\S]{0,5000}",
-            r"(?:const|let|var)\\s+(?:valueAt|workbookFormulaValue|formulaFor|refreshFormulaRows|rowInputsComplete|displayCellValue|parseStation|formatStation|renderGrid|autoFill)[\\s\\S]{0,5000}",
-            r"addEventListener\\(['\"](?:touchstart|touchmove|touchend|pointerdown|pointermove|pointerup)['\"][\\s\\S]{0,2500}",
-          ]
-          for pat in patterns:
-            matches=list(re.finditer(pat,s))
-            print("\\n--- PATTERN",pat,"MATCHES",len(matches))
-            for m in matches[:35]:
-              print("\\n### OFFSET",m.start(),"\\n",m.group(0)[:5000])
-          print("\\n--- CSS")
+          print("--- FUNCTION NAMES")
+          for m in re.finditer(r'\bfunction\s+([A-Za-z_$][\w$]*)',s):
+              print(m.group(1), "offset",m.start())
+          print("--- KEY LINES")
+          keys=["workbookFormulaValue","formulaFor","refreshFormulaRows","rowInputsComplete","displayCellValue","parseStation","formatStation","touchstart","touchmove","touchend","pointerdown","pointermove","pointerup","autoFill","fillHandle","grid-scroll","grid th","grid td","applicationId","versionCode","versionName","signingConfigs"]
+          for key in keys:
+              hits=[(i+1,line[:500]) for i,line in enumerate(s.splitlines()) if key in line]
+              print("\nKEY",key,"COUNT",len(hits))
+              for item in hits[:18]: print(item)
+          print("--- CSS")
           css=s.split("</style>",1)[0]
           for key in ["grid-scroll","grid th","grid td","touch-action","input[data-r]","first-child","nth-child(2)"]:
-            for m in list(re.finditer(re.escape(key),css))[:8]:
-              print(css[max(0,m.start()-250):m.start()+550])
-          print("\\n--- BUILD METADATA")
-          root=p.parents[4]
-          for f in [root/"app/build.gradle",root/"app/src/main/AndroidManifest.xml",root/"app/src/main/res/drawable/ic_launcher.xml",root/"app/src/main/res/drawable-nodpi/ic_launcher.png"]:
-            if f.exists():
-              print("FILE",f,"BYTES",f.stat().st_size)
-              if f.suffix in [".gradle",".xml"]: print(f.read_text(encoding="utf-8")[:8000])
+              for m in list(re.finditer(re.escape(key),css))[:8]:
+                  print(css[max(0,m.start()-200):m.start()+450])
+          root=pathlib.Path(sys.argv[2])
+          for f in root.rglob("build.gradle"):
+              print("--- BUILD",f); print(f.read_text(encoding="utf-8")[:10000])
+          for f in root.rglob("AndroidManifest.xml"):
+              print("--- MANIFEST",f); print(f.read_text(encoding="utf-8")[:6000])
           PY
