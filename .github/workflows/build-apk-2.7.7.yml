@@ -94,7 +94,7 @@ jobs:
           const fs=require('fs');
           const html=fs.readFileSync(process.argv[2],'utf8');
           const start=html.indexOf('function getVisibleRowCount()');
-          const end=html.indexOf('\\nfunction render()',start);
+          const end=html.indexOf('\nfunction render()',start);
           if(start<0||end<0) throw new Error('visible row helper missing');
           const fn=html.slice(start,end).trim();
           const test=new Function('state',fn+';return getVisibleRowCount();');
