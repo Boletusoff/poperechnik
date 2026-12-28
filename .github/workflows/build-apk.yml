@@ -1,11 +1,13 @@
-name: Build Poperechnik 2.5.2 test APK
+name: Build Poperechnik 2.6.5 consolidated patch
 
 on:
-  workflow_dispatch:
   push:
+    branches:
+      - consolidated-2.6.0
     paths:
-      - "Poperechnik_Android_project_v2.5.1_TEST.zip"
       - ".github/workflows/build-apk.yml"
+      - "scripts/prepare_2_6_5.py.gz.b64"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,8 +16,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout consolidated branch
         uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -29,105 +33,137 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract base project
+      - name: Restore stable test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Create stable debug signing key if cache is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+      - name: Extract complete 2.6.4 source and apply one consolidated patch
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Poperechnik_Android_project_v2.5.1_TEST.zip"
+          ARCHIVE="versions/2.6.4/Poperechnik_Android_project_v2.6.4_TEST.zip"
           test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
           SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
           test -n "$SETTINGS"
           PROJECT_DIR="$(dirname "$SETTINGS")"
           test -s "$PROJECT_DIR/app/build.gradle"
+          base64 -d scripts/prepare_2_6_5.py.gz.b64 | gzip -d > "$RUNNER_TEMP/prepare_2_6_5.py"
+          python3 "$RUNNER_TEMP/prepare_2_6_5.py" "$PROJECT_DIR"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-      - name: Apply keyboard visibility fix for 2.5.2
+      - name: Verify source version, menus, formatting, safe area and app identity
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "${{ steps.project.outputs.dir }}" <<'PY'
-          import pathlib, sys
-          root = pathlib.Path(sys.argv[1])
-          html = root / "app/src/main/assets/www/index.html"
-          s = html.read_text(encoding="utf-8")
-          replacements = [
-          ('.row-count-control input{text-align:center;font-size:20px;font-weight:700;}',
-           '.row-count-control input{text-align:center;font-size:20px;font-weight:700;}\n\n/* 2.5.2: рабочая область прокручивается над экранной клавиатурой */\n.grid-scroll{scroll-padding-top:46px;scroll-padding-bottom:12px;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}\n.grid-scroll.keyboard-visible{padding-bottom:var(--grid-keyboard-inset,0px)!important;}\n#keyboard{max-height:58dvh;}'),
-          ('pendingEditBefore=dataSnapshot();activeInput=el;showKeyboard(el);});',
-           'pendingEditBefore=dataSnapshot();activeInput=el;showKeyboard(el);setTimeout(()=>ensureCellVisible(el),120);});'),
-          ("if($('keyboard').classList.contains('open')){hideKeyboard();const focused=document.activeElement;if(focused&&focused.matches&&focused.matches('input[data-r]'))focused.blur();}",
-           ''),
-          ("function showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\"sign\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.station=station?'1':'0';const main=sign.querySelector('.key-main'),sub=sign.querySelector('.key-sub');if(main)main.textContent=station?'+':'−';if(sub){sub.textContent='±';sub.hidden=station;}}setKeyboardPage(1);$('keyboard').classList.add('open');document.body.classList.add('kb-open');if(window.AndroidInput)AndroidInput.setNumericFocused(true);}",
-           "function syncGridKeyboardInset(){const k=$('keyboard'),open=k.classList.contains('open');if(!open){gridScroll.classList.remove('keyboard-visible');gridScroll.style.removeProperty('--grid-keyboard-inset');return;}const h=Math.ceil(k.getBoundingClientRect().height);gridScroll.style.setProperty('--grid-keyboard-inset',(h+12)+'px');gridScroll.classList.add('keyboard-visible');}\nfunction ensureCellVisible(el){if(!el||!el.isConnected)return;syncGridKeyboardInset();const sc=gridScroll,k=$('keyboard'),sr=sc.getBoundingClientRect(),kr=k.classList.contains('open')?k.getBoundingClientRect():null,cr=el.getBoundingClientRect();const visibleTop=sr.top+4,visibleBottom=Math.min(sr.bottom,kr?kr.top:window.innerHeight)-8;let delta=0;if(cr.bottom>visibleBottom)delta=cr.bottom-visibleBottom;else if(cr.top<visibleTop)delta=cr.top-visibleTop;if(Math.abs(delta)>1)sc.scrollTop+=delta;}\nfunction showKeyboard(el){if(!el||!el.isConnected)el=cellInput(state.active.r,state.active.c);if(!el)return;activeInput=el;const sign=$('keyboard').querySelector('[data-key=\"sign\"]');const station=state.columns[+el.dataset.c]?.type==='station';if(sign){sign.dataset.station=station?'1':'0';const main=sign.querySelector('.key-main'),sub=sign.querySelector('.key-sub');if(main)main.textContent=station?'+':'−';if(sub){sub.textContent='±';sub.hidden=station;}}setKeyboardPage(1);$('keyboard').classList.add('open');document.body.classList.add('kb-open');syncGridKeyboardInset();setTimeout(()=>ensureCellVisible(el),80);if(window.AndroidInput)AndroidInput.setNumericFocused(true);}\nfunction hideKeyboard(){$('keyboard').classList.remove('open');$('keyboard').classList.remove('page-two');document.body.classList.remove('kb-open');syncGridKeyboardInset();activeInput=null;formulaEditTarget=null;if(window.AndroidInput)AndroidInput.setNumericFocused(false);}\nwindow.addEventListener('resize',()=>{if($('keyboard').classList.contains('open')){syncGridKeyboardInset();const el=keyboardCell();setTimeout(()=>ensureCellVisible(el),60);}});if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{if($('keyboard').classList.contains('open')){syncGridKeyboardInset();const el=keyboardCell();setTimeout(()=>ensureCellVisible(el),60);}});gridScroll.addEventListener('scroll',()=>{if($('keyboard').classList.contains('open'))syncGridKeyboardInset();},{passive:true});")
-          ]
-          for old, new in replacements:
-              count = s.count(old)
-              if count < 1:
-                  raise SystemExit(f"Expected one occurrence, found {count}: {old[:90]}")
-              s = s.replace(old, new)
-          html.write_text(s, encoding="utf-8")
-          gradle = root / "app/build.gradle"
-          g = gradle.read_text(encoding="utf-8")
-          g = g.replace('versionCode 226', 'versionCode 227').replace('versionName "2.5.1-test"', 'versionName "2.5.2-test"')
-          if 'versionName "2.5.2-test"' not in g:
-              raise SystemExit("Could not set 2.5.2 version metadata")
-          gradle.write_text(g, encoding="utf-8")
-          PY
-      - name: Verify 2.5.2 metadata
-        shell: bash
-        run: |
-          grep -E "applicationId|versionCode|versionName" "${{ steps.project.outputs.dir }}/app/build.gradle"
-          grep -Fq 'versionName "2.5.2-test"' "${{ steps.project.outputs.dir }}/app/build.gradle"
-      - name: Check JavaScript syntax
-        shell: bash
-        run: |
-          python3 - "$RUNNER_TEMP/poperechnik-check.js" "${{ steps.project.outputs.dir }}" <<'PY'
-          import pathlib, sys
-          root = pathlib.Path(sys.argv[2])
-          source = (root / "app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          pathlib.Path(sys.argv[1]).write_text(source.split("<script>", 1)[1].split("</script>", 1)[0], encoding="utf-8")
+          python3 - "${{ steps.project.outputs.dir }}" "$RUNNER_TEMP/poperechnik-check.js" <<'PY'
+          import pathlib,sys
+          root=pathlib.Path(sys.argv[1])
+          www=root/'app/src/main/assets/www'
+          html=(www/'index.html').read_text(encoding='utf-8')
+          gradle=(root/'app/build.gradle').read_text(encoding='utf-8')
+          sw=(www/'sw.js').read_text(encoding='utf-8')
+          manifest=(root/'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+          activity=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text(encoding='utf-8')
+          assert "VERSION='2.6.5'" in html
+          assert 'versionCode 238' in gradle and 'versionName "2.6.5"' in gradle
+          assert 'applicationId "ru.poperechnik.test228"' in gradle
+          assert "STORE='poperechnik.sheet.v3'" in html
+          assert 'poperechnik-v21' in sw
+          assert 'positionContextMenu(menu,anchor)' in html
+          assert 'context-rail' in html
+          assert '.context.icons-only .context-grid{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;' in html
+          assert 'fmtHeaderPreview' not in html and 'fmtRowPreview' not in html
+          assert 'modal-back.anchored' in html and 'positionAnchoredModal' in html
+          assert 'header#appHeader img{max-height:112px!important;}' in html
+          assert 'setOnApplyWindowInsetsListener' in activity
+          assert 'android:icon="@drawable/ic_launcher"' in manifest
+          assert 'ic_launcher_foreground' in (root/'app/src/main/res/drawable-v26/ic_launcher.xml').read_text(encoding='utf-8')
+          icon=root/'app/src/main/res/drawable-nodpi/ic_launcher.png'
+          approved=root/'app/src/main/res/drawable-nodpi/ic_launcher_image.png'
+          assert icon.is_file() and approved.is_file()
+          script=html.split('<script>',1)[1].split('</script>',1)[0]
+          pathlib.Path(sys.argv[2]).write_text(script,encoding='utf-8')
           PY
           node --check "$RUNNER_TEMP/poperechnik-check.js"
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
-      - name: Archive version 2.5.2 in repository
+      - name: Verify APK signature and compiled launcher icon pixels
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.5.2"
+          APK="${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk"
+          KEY="$HOME/.android/debug.keystore"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore "$KEY" -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+          python3 -m pip install --quiet pillow
+          python3 - "${{ steps.project.outputs.dir }}" "$APK" <<'PY'
+          from PIL import Image,ImageChops
+          from pathlib import Path
+          from zipfile import ZipFile
+          import sys,io
+          root=Path(sys.argv[1])
+          approved=Image.open(root/'app/src/main/res/drawable-nodpi/ic_launcher_image.png').convert('RGBA')
+          with ZipFile(sys.argv[2]) as z:
+              names=set(z.namelist())
+              required='res/drawable-nodpi-v4/ic_launcher.png'
+              assert required in names, 'Compiled base launcher icon missing from APK'
+              compiled=Image.open(io.BytesIO(z.read(required))).convert('RGBA')
+              assert compiled.size==approved.size, (compiled.size,approved.size)
+              assert ImageChops.difference(compiled,approved).getbbox() is None, 'APK still contains a different/old launcher icon'
+              assert 'res/drawable-nodpi-v4/ic_launcher_foreground.png' in names
+              assert 'res/drawable-v26/ic_launcher.xml' in names
+          print('APK launcher icon pixels match the approved silver icon.')
+          PY
+      - name: Save APK, full updated source archive and report in versions/2.6.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.6.5"
           mkdir -p "$VERSION_DIR"
-          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.5.2_TEST.apk"
-          cd "${{ steps.project.outputs.dir }}"
-          zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.5.2_TEST.zip" .
-          cd "$GITHUB_WORKSPACE"
-          cat > "$VERSION_DIR/README.md" <<'EOF'
-          # Поперечник 2.5.2 — тестовая сборка
-
-          - APK: Poperechnik_2.5.2_TEST.apk
-          - Android-проект: Poperechnik_Android_project_v2.5.2_TEST.zip
-          - Версия проекта проверяется по app/build.gradle перед сборкой.
+          APK="${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk"
+          cp "$APK" "$VERSION_DIR/Poperechnik_2.6.5_TEST.apk"
+          (cd "${{ steps.project.outputs.dir }}" && zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.6.5_TEST.zip" .)
+          cat > "$VERSION_DIR/README.txt" <<'EOF'
+          Поперечник 2.6.5
+          В этой папке находятся полный обновлённый Android-проект, тестовый APK и отчёт сборки.
+          Основа — полный проект 2.6.4; старые версии и промежуточные материалы сохранены.
+          Ветка: consolidated-2.6.0
+          EOF
+          cat > "$VERSION_DIR/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.6.5 — отчёт сборки
+          Выполнен единый патч интерфейса контекстных меню, окна форматирования, верхней безопасной области и ресурсов иконки.
+          Проверены версия 2.6.5, applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и JavaScript.
+          APK собран Gradle assembleDebug; сертификат совпадает с постоянным debug.keystore.
+          PNG основной иконки внутри APK попиксельно сверён с утверждённым серебристым ресурсом исходников.
+          Физическая проверка на телефоне не выполнялась.
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$VERSION_DIR"
-          if ! git diff --cached --quiet; then
-            git commit -m "Archive Poperechnik 2.5.2 test build"
-            git push
-          fi
-      - name: Upload test APK
+          git commit -m "Build Poperechnik 2.6.5 consolidated test patch"
+          git push origin HEAD:consolidated-2.6.0
+      - name: Upload APK and source archive
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.2-test-apk
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          name: Poperechnik-2.6.5-test-package
+          path: |
+            versions/2.6.5/Poperechnik_2.6.5_TEST.apk
+            versions/2.6.5/Poperechnik_Android_project_v2.6.5_TEST.zip
+            versions/2.6.5/BUILD_REPORT_RU.txt
           if-no-files-found: error
-          retention-days: 14
-      - name: Upload Android project
-        uses: actions/upload-artifact@v4
-        with:
-          name: Poperechnik-2.5.2-source
-          path: versions/2.5.2/Poperechnik_Android_project_v2.5.2_TEST.zip
-          if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
