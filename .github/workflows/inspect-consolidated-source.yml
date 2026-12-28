@@ -1,0 +1,44 @@
+name: Inspect Poperechnik source for consolidated fixes
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract project and inspect implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src"
+          unzip -q versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip -d "$RUNNER_TEMP/src"
+          HTML="$(find "$RUNNER_TEMP/src" -path '*/app/src/main/assets/www/index.html' -print -quit)"
+          test -s "$HTML"
+          python3 - "$HTML" <<'PY'
+          import pathlib,re,sys
+          p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
+          print("HTML_BYTES",len(s))
+          patterns=[
+            r"function\\s+(?:valueAt|workbookFormulaValue|formulaFor|refreshFormulaRows|rowInputsComplete|displayCellValue|parseStation|formatStation|render|renderGrid|fill|autoFill|startPinch|handleTouch)[\\s\\S]{0,5000}",
+            r"(?:const|let|var)\\s+(?:valueAt|workbookFormulaValue|formulaFor|refreshFormulaRows|rowInputsComplete|displayCellValue|parseStation|formatStation|renderGrid|autoFill)[\\s\\S]{0,5000}",
+            r"addEventListener\\(['\"](?:touchstart|touchmove|touchend|pointerdown|pointermove|pointerup)['\"][\\s\\S]{0,2500}",
+          ]
+          for pat in patterns:
+            matches=list(re.finditer(pat,s))
+            print("\\n--- PATTERN",pat,"MATCHES",len(matches))
+            for m in matches[:35]:
+              print("\\n### OFFSET",m.start(),"\\n",m.group(0)[:5000])
+          print("\\n--- CSS")
+          css=s.split("</style>",1)[0]
+          for key in ["grid-scroll","grid th","grid td","touch-action","input[data-r]","first-child","nth-child(2)"]:
+            for m in list(re.finditer(re.escape(key),css))[:8]:
+              print(css[max(0,m.start()-250):m.start()+550])
+          print("\\n--- BUILD METADATA")
+          root=p.parents[4]
+          for f in [root/"app/build.gradle",root/"app/src/main/AndroidManifest.xml",root/"app/src/main/res/drawable/ic_launcher.xml",root/"app/src/main/res/drawable-nodpi/ic_launcher.png"]:
+            if f.exists():
+              print("FILE",f,"BYTES",f.stat().st_size)
+              if f.suffix in [".gradle",".xml"]: print(f.read_text(encoding="utf-8")[:8000])
+          PY
