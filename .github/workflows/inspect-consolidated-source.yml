@@ -1,9 +1,7 @@
-name: Inspect Poperechnik source for consolidated fixes
+name: Inspect Poperechnik exact code paths
 on:
-  workflow_dispatch:
   push:
     branches: [consolidated-2.6.0]
-    paths: [.github/workflows/inspect-consolidated-source.yml]
 permissions:
   contents: read
 jobs:
@@ -11,35 +9,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract project and inspect implementation
+      - name: Extract and print relevant functions
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src"
           unzip -q versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip -d "$RUNNER_TEMP/src"
           HTML="$(find "$RUNNER_TEMP/src" -path '*/app/src/main/assets/www/index.html' -print -quit)"
-          test -s "$HTML"
           python3 - "$HTML" "$RUNNER_TEMP/src" <<'PY'
           import pathlib,re,sys
           p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
-          print("HTML_BYTES",len(s))
-          print("--- FUNCTION NAMES")
-          for m in re.finditer(r'\bfunction\s+([A-Za-z_$][\w$]*)',s):
-              print(m.group(1), "offset",m.start())
-          print("--- KEY LINES")
-          keys=["workbookFormulaValue","formulaFor","refreshFormulaRows","rowInputsComplete","displayCellValue","parseStation","formatStation","touchstart","touchmove","touchend","pointerdown","pointermove","pointerup","autoFill","fillHandle","grid-scroll","grid th","grid td","applicationId","versionCode","versionName","signingConfigs"]
-          for key in keys:
-              hits=[(i+1,line[:500]) for i,line in enumerate(s.splitlines()) if key in line]
-              print("\nKEY",key,"COUNT",len(hits))
-              for item in hits[:18]: print(item)
-          print("--- CSS")
-          css=s.split("</style>",1)[0]
-          for key in ["grid-scroll","grid th","grid td","touch-action","input[data-r]","first-child","nth-child(2)"]:
-              for m in list(re.finditer(re.escape(key),css))[:8]:
-                  print(css[max(0,m.start()-200):m.start()+450])
+          names=["formulaFor","refreshFormulaRows","rowInputsComplete","totalVolumeText","displayCellValue","render","cellInput","setActive","setRange","updateCell","addRow","deleteRows","workbookFormulaValue","formulaValue","evalFormula","cellEval","valueAt","refreshComputedDisplay","updateProfile"]
+          for name in names:
+            m=re.search(r'function\s+'+re.escape(name)+r'\s*\(',s)
+            if m:
+              start=m.start(); nxt=re.search(r'\nfunction\s+|\nconst\s+|\nlet\s+',s[m.end():])
+              end=m.end()+nxt.start() if nxt else min(len(s),start+7000)
+              print("\n### "+name+"\n"+s[start:end][:8000])
+          print("\n### TOUCH/POINTER HANDLERS")
+          for m in re.finditer(r"(?:document|\$\('gridBody'\))\.addEventListener\(['\"](?:touchstart|touchmove|touchend|pointerdown|pointermove|pointerup)['\"]",s):
+            print(s[m.start():min(len(s),m.start()+2200)])
+          print("\n### GRID HTML/CSS")
+          for key in ["grid-scroll","gridBody","grid-table","--grid-zoom","touch-action","fill-handle","row-number"]:
+            print("KEY",key)
+            for m in list(re.finditer(re.escape(key),s))[:5]: print(s[max(0,m.start()-250):m.start()+500])
           root=pathlib.Path(sys.argv[2])
-          for f in root.rglob("build.gradle"):
-              print("--- BUILD",f); print(f.read_text(encoding="utf-8")[:10000])
-          for f in root.rglob("AndroidManifest.xml"):
-              print("--- MANIFEST",f); print(f.read_text(encoding="utf-8")[:6000])
+          for f in [root/"app/build.gradle",root/"app/src/main/res/drawable/ic_launcher.xml"]:
+            if f.exists(): print("\n### "+str(f)+"\n"+f.read_text(encoding="utf-8"))
+          for f in root.rglob("ic_launcher.png"): print("ICON",f,f.stat().st_size)
           PY
