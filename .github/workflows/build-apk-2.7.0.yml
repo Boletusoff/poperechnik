@@ -83,6 +83,7 @@ jobs:
           assert "requestAnimationFrame(fillAutoScrollTick)" in html
           assert "stopFillAutoScroll()" in html
           assert "pointercancel" in html and "fillDrag=null" in html
+          assert "inside&&multi" in html and "state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1}" in html
           script=html.split("<script>",1)[1].split("</script>",1)[0]
           pathlib.Path(sys.argv[2]).write_text(script,encoding="utf-8")
           PY
