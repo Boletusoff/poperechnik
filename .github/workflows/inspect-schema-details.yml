@@ -19,7 +19,11 @@ jobs:
           python3 - "$HTML" <<'PY'
           import pathlib,re,sys
           s=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          for key in ["function workbookFormulaValue","function valueAt","function refreshFormulaRows","function formulaFor","function rowInputsComplete","function displayCellValue","function applyFill","function autofill","function addRows","function setRange"]:
+          for key in ["function rowInputsComplete","function displayCellValue","function displayValue","function formatStation","function parseStation","function applyFill","function autofill","function addRows","function setRange","function updateColumnWidths","function render"]:
+            i=s.find(key)
+            print("\\n###",key,"OFFSET",i)
+            if i>=0: print(s[i:i+3200])
+          for key in ["function workbookFormulaValue","function valueAt","function refreshFormulaRows","function formulaFor"]:
             i=s.find(key)
             print("\\n###",key,"OFFSET",i)
             if i>=0: print(s[max(0,i-300):i+9000])
@@ -33,7 +37,11 @@ jobs:
             if "excelCol" in x: print(x[:1200])
           print("\\n--- CSS and touch handler anchors ---")
           lines=s.splitlines()
-          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number","pinch","touches.length","pointerType","selectAllCorner"]:
+          for key in ["grid-scroll","grid th","grid td","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number","pinch","touches.length","pointerType","selectAllCorner","font-size","min-width","padding-bottom"]:
+            hits=[i+1 for i,l in enumerate(lines) if key in l]
+            print("\\n",key,hits[:30])
+            for n in hits[:6]: print(n,lines[n-1][:3000])
+          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number"]:
             hits=[i+1 for i,l in enumerate(lines) if key in l]
             print("\\n",key,hits[:40])
             for n in hits[:8]: print(n,lines[n-1][:2500])
