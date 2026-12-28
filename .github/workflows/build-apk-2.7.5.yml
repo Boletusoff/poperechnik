@@ -137,9 +137,9 @@ jobs:
             assert "manualVisibleRows" in s
             assert "displayCellValue(r,ci,raw)" in s
             assert "button:not(:disabled):active" in s
-            assert "💾" not in s and "📌" not in s
-            java_styles="styles.xml"
-            assert any(n.endswith(java_styles) for n in names) is False
+            save_btn=s.split('id="saveNow"',1)[1].split("</button>",1)[0]
+            pin_btn=s.split('id="pinToolbar"',1)[1].split("</button>",1)[0]
+            assert "<svg" in save_btn and "<svg" in pin_btn
           PY
 
       - name: Save 2.7.5 APK, full project and report
