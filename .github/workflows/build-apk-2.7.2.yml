@@ -157,7 +157,7 @@ jobs:
                   source=Image.open(src/filename).convert("RGBA")
                   assert packaged.size==source.size
                   assert ImageChops.difference(packaged,source).getbbox() is None
-              matches=[n for n in names if n.endswith("/assets/www/header-poperechnik-silver.png")]
+              matches=[n for n in names if n.endswith("assets/www/header-poperechnik-silver.png")]
               assert matches, "Missing app header artwork"
               packaged=Image.open(io.BytesIO(z.read(matches[0]))).convert("RGBA")
               source=Image.open(header).convert("RGBA")
