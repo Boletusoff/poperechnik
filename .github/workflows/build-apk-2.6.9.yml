@@ -75,6 +75,7 @@ jobs:
           assert "hasCompletePair" in html
           assert ".computed-pending input{visibility:hidden!important;}" in html
           assert "35vh,295px" in html and "min-height:210px" in html
+          assert "height:calc(80% - 1px)" in html and "kb-side{height:100%}" in html
           assert "insets.getSystemWindowInsetBottom()" in java
           script=html.split("<script>",1)[1].split("</script>",1)[0]
           pathlib.Path(sys.argv[2]).write_text(script,encoding="utf-8")
