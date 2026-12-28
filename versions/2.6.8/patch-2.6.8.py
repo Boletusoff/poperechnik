@@ -68,6 +68,7 @@ for name in ['ic_launcher.png','ic_launcher_foreground.png','ic_launcher_image.p
     canvas.save(p,optimize=True)
 
 # Restore the untouched approved full-width banner from the original 2.6.7 source.
+header=root/'app/src/main/assets/www/header-poperechnik-silver.png'
 import zipfile
 base_archive=Path('versions/2.6.7/Poperechnik_Android_project_v2.6.7_TEST.zip')
 with zipfile.ZipFile(base_archive) as z:
