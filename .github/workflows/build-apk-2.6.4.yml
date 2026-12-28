@@ -1,0 +1,150 @@
+name: Build Poperechnik 2.6.4
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - consolidated-2.6.0
+    paths:
+      - ".github/workflows/build-apk-2.6.4.yml"
+      - "versions/2.6.4/Poperechnik_Android_project_v2.6.4_TEST.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout consolidated branch
+        uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Restore stable test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+
+      - name: Create stable debug signing key if cache is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Extract complete 2.6.4 project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.6.4/Poperechnik_Android_project_v2.6.4_TEST.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Verify 2.6.4 source, header, icon resources and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.project.outputs.dir }}" "$RUNNER_TEMP/poperechnik-check.js" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          assets = root / "app/src/main/assets/www"
+          html_path = assets / "index.html"
+          assert html_path.is_file(), f"Missing {html_path}"
+          html = html_path.read_text(encoding="utf-8")
+          gradle = (root / "app/build.gradle").read_text(encoding="utf-8")
+          sw = (assets / "sw.js").read_text(encoding="utf-8")
+          manifest = (root / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          header = assets / "header-poperechnik-silver.png"
+          adaptive = root / "app/src/main/res/drawable-v26/ic_launcher.xml"
+          foreground = root / "app/src/main/res/drawable-nodpi/ic_launcher_foreground.png"
+          legacy = root / "app/src/main/res/drawable-nodpi/ic_launcher_image.png"
+          assert "VERSION='2.6.4'" in html, "HTML version marker is not 2.6.4"
+          assert "versionCode 237" in gradle and 'versionName "2.6.4"' in gradle
+          assert 'applicationId "ru.poperechnik.test228"' in gradle
+          assert "poperechnik-v20" in sw
+          assert 'src="header-poperechnik-silver.png"' in html
+          assert header.is_file() and header.stat().st_size > 10000
+          assert adaptive.is_file() and foreground.is_file() and legacy.is_file()
+          assert "ic_launcher_foreground" in adaptive.read_text(encoding="utf-8")
+          assert 'android:icon="@drawable/ic_launcher"' in manifest
+          assert "localStorage" in html
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          pathlib.Path(sys.argv[2]).write_text(script, encoding="utf-8")
+          PY
+          node --check "$RUNNER_TEMP/poperechnik-check.js"
+          for f in app.js check.js; do
+            if [[ -f "${{ steps.project.outputs.dir }}/$f" ]]; then
+              node --check "${{ steps.project.outputs.dir }}/$f"
+            fi
+          done
+
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK signature matches persistent debug key
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk"
+          KEY="$HOME/.android/debug.keystore"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore "$KEY" -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+
+      - name: Save APK in version folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.6.4"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.6.4_TEST.apk"
+          cat > "$VERSION_DIR/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.6.4 — отчёт сборки
+          Проект извлечён из Poperechnik_Android_project_v2.6.4_TEST.zip.
+          Проверены версия приложения, JavaScript, новая шапка, адаптивные и legacy-ресурсы иконки.
+          Выполнены Gradle assembleDebug и сверка сертификата APK с постоянным debug.keystore.
+          Физическая проверка на Android-телефоне не выполнялась.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR/Poperechnik_2.6.4_TEST.apk" "$VERSION_DIR/BUILD_REPORT_RU.txt"
+          git commit -m "Build Poperechnik 2.6.4 test APK"
+          git push origin HEAD:consolidated-2.6.0
+
+      - name: Upload test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.4-test-apk
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
