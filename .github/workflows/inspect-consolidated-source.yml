@@ -19,8 +19,8 @@ jobs:
           python3 - "$HTML" <<'PY'
           import pathlib,re,sys
           s=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          for key in ["const DEFAULT_COLUMNS","const FORMULA_TEMPLATES","let state","const state","function workbookFormulaValue","function refreshComputedDisplay","function refreshFormulaRows"]:
-            i=s.find(key)
-            print("\n###",key,"OFFSET",i)
-            if i>=0: print(s[i:i+9000])
+          for pat in [r'const\s+defaultColumns\s*=.*?;\n',r'const\s+FORMULA_TEMPLATES\s*=.*?;\n',r'function\s+workbookFormulaValue\s*\(.*?\n\}',r'function\s+valueAt\s*\(.*?\n\}']:
+            m=re.search(pat,s,re.S)
+            print("\n### PATTERN",pat,"FOUND",bool(m))
+            if m: print(m.group(0)[:12000])
           PY
