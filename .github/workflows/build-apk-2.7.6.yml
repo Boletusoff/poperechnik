@@ -130,13 +130,13 @@ jobs:
           with zipfile.ZipFile(sys.argv[1]) as z:
             names=z.namelist()
             html=[n for n in names if n.endswith("assets/www/index.html")]
-            java=[n for n in names if n.endswith("MainActivity.class")]
+            dex=[n for n in names if n.startswith("classes") and n.endswith(".dex")]
             assert html, "HTML app asset missing"
             s=z.read(html[0]).decode("utf-8")
             assert "VERSION='2.7.6'" in s
             assert "lastDataRow+1" in s and "lastDataRow+2" not in s
             assert "pinButton.innerHTML" in s and 'stroke="#111111"' in s
-            assert java, "MainActivity class missing"
+            assert dex, "DEX bytecode missing"
           PY
 
       - name: Save 2.7.6 APK, full project and report
