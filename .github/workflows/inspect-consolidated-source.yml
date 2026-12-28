@@ -1,6 +1,9 @@
 name: Inspect Poperechnik source for consolidated fixes
 on:
   workflow_dispatch:
+  push:
+    branches: [consolidated-2.6.0]
+    paths: [.github/workflows/inspect-consolidated-source.yml]
 permissions:
   contents: read
 jobs:
