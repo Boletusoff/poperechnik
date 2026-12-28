@@ -1,0 +1,24 @@
+name: Export Poperechnik 2.5.7 source for consolidated build
+on:
+  push:
+    branches: [consolidated-2.6.0]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and export source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip
+          unzip -t versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip
+          sha256sum versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.5.7-source-export
+          path: versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip
+          if-no-files-found: error
+          retention-days: 7
