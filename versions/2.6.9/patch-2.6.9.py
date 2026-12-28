@@ -56,6 +56,9 @@ rep(old,new,'reduce keyboard height')
 old=".toast{bottom:calc(min(48vh,430px) + 18px + env(safe-area-inset-bottom))}"
 new=".toast{bottom:calc(min(35vh,295px) + 18px + env(safe-area-inset-bottom))}"
 rep(old,new,'adjust toast above shorter keyboard')
+old='#keyboard .kb-layout{height:100%;min-height:0}'
+new='#keyboard .kb-layout{height:100%;min-height:0}#keyboard .kb-page-one{height:calc(80% - 1px);align-self:start}#keyboard .kb-side{height:100%}'
+rep(old,new,'equalize key heights across main and side columns')
 
 html.write_text(s,encoding='utf-8')
 gp=root/'app/build.gradle';g=gp.read_text(encoding='utf-8')
