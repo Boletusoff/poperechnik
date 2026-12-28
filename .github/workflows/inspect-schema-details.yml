@@ -19,16 +19,17 @@ jobs:
           python3 - "$HTML" <<'PY'
           import pathlib,re,sys
           s=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          lines=s.splitlines()
-          for i,line in enumerate(lines):
-            if "defaultColumns" in line or "workbookFormulaValue" in line or "function valueAt" in line:
-              print(f"LINE {i+1}: {line[:5000]}")
-          print("\\n--- IDs / Excel columns ---")
-          for m in re.finditer(r"\\{[^{}]{0,500}?(?:id|excelCol):[^{}]{0,300}?\\}",s):
+          for key in ["defaultColumns","function workbookFormulaValue","function valueAt","function refreshFormulaRows","function rowInputsComplete","function displayCellValue"]:
+            i=s.find(key)
+            print("\\n###",key,"OFFSET",i)
+            if i>=0: print(s[max(0,i-500):i+6000])
+          print("\\n--- column objects ---")
+          for m in re.finditer(r'\\{[^{}]{0,800}?(?:id|excelCol):[^{}]{0,400}?\\}',s):
             x=m.group(0)
-            if "excelCol" in x or any(k in x for k in ["dist","area","vol","pk"]): print(x[:1000])
+            if "excelCol" in x: print(x[:1200])
           print("\\n--- CSS and touch handler anchors ---")
-          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","data-row-head","row-number"]:
+          lines=s.splitlines()
+          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number"]:
             hits=[i+1 for i,l in enumerate(lines) if key in l]
             print(key,hits[:30])
           PY
