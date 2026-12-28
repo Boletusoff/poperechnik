@@ -40,3 +40,10 @@ jobs:
           for f in root.rglob("AndroidManifest.xml"):
             print("MANIFEST",f); print(f.read_text(encoding="utf-8")[:5000])
           PY
+      - name: Export full Android project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.5.7-source-export
+          path: ${{ runner.temp }}/src/
+          if-no-files-found: error
+          retention-days: 30
