@@ -14,18 +14,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: consolidated-2.6.0
-      - name: Extract 2.7.3 source base
+      - name: Extract and inspect source
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src"
           unzip -q versions/2.7.3/Poperechnik_Android_project_v2.7.3_TEST.zip -d "$RUNNER_TEMP/src"
           HTML="$(find "$RUNNER_TEMP/src" -path '*/app/src/main/assets/www/index.html' -print -quit)"
-          test -n "$HTML"
-          echo "HTML=$HTML"
-          echo "=== EXPORT / XLSX MATCHES ==="
-          grep -nEi 'xlsx|excel|export|sheet_to|aoa_to|writeFile|book_append|spreadsheet' "$HTML" | head -160 || true
-          echo "=== SAVE / PIN / BUTTON MATCHES ==="
-          grep -nEi 'save|pin|attach|import|back|forward|data-action|button' "$HTML" | head -160 || true
-          echo "=== APP JS EXPORT MATCHES ==="
-          APPJS="$(dirname "$HTML")/../../../../../../app.js"
-          if test -f "$APPJS"; then grep -nEi 'xlsx|excel|export|sheet_to|aoa_to|writeFile|book_append|spreadsheet' "$APPJS" | head -160 || true; fi
+          python3 - "$HTML" <<'PY'
+          import sys,re
+          p=sys.argv[1]
+          lines=open(p,encoding='utf-8').read().splitlines()
+          patterns=[r'XLSX',r'writeFile',r'aoa_to_sheet',r'json_to_sheet',r'book_append_sheet',r'saveNow',r'importExcel',r'pinToolbar',r'addEventListener\(.click',r'function .*export',r'function .*save',r'context-grid',r'\.tool']
+          for pat in patterns:
+              hits=[i for i,x in enumerate(lines) if re.search(pat,x,re.I)]
+              if hits:
+                  print("\\n===== "+pat+" =====")
+                  for i in hits[:12]:
+                      print(f"--- line {i+1} ---")
+                      print(lines[i][:12000])
+          PY
