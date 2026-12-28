@@ -1,0 +1,199 @@
+name: Build Poperechnik 2.6.0 consolidated fixes
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-apk-2.6.0.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout consolidated branch
+        uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Restore stable test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Extract 2.5.7 project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip"
+          test -s "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+      - name: Apply consolidated 2.6.0 fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.project.outputs.dir }}" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          html = root / "app/src/main/assets/www/index.html"
+          s = html.read_text(encoding="utf-8")
+
+          def replace_once(old, new, label):
+              global s
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f"{label}: expected exactly one match, got {count}")
+              s = s.replace(old, new)
+
+          replace_once("STORE='poperechnik.sheet.v3', VERSION='2.5.1'",
+                       "STORE='poperechnik.sheet.v3', VERSION='2.6.0'", "JS version")
+          replace_once("else if(/width|topWidth|area|dist|vol|slope/.test(id)||['U','V','W','X','Y'].includes(col?.excelCol))d=2;",
+                       "else if(id==='th'||/width|topWidth|area|dist|vol|slope/.test(id)||['U','V','W','X','Y'].includes(col?.excelCol))d=2;",
+                       "thickness precision")
+          replace_once("if(action==='fill'){if(state.columns[b.c0]?.computed){toast('Расчётный столбец нельзя заполнять вручную.');return;}fillMode=1;paintSelection();toast('Режим заполнения включён. Потяни маркер выделения.');return;}",
+                       "if(action==='fill'){if(state.columns[b.c0]?.computed){toast('Расчётный столбец нельзя заполнять вручную.');return;}fillMode=0;paintSelection();toast('Режим заполнения включён. Потяни зелёный маркер выделения.');return;}",
+                       "fill menu default")
+          replace_once("$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;",
+                       "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;$('gridBody').querySelectorAll('tr.row-selected').forEach(x=>x.classList.remove('row-selected'));const r=+inp.dataset.r,c=+inp.dataset.c;",
+                       "clear row selection")
+          replace_once('state.columns.map((c,i)=>`<th data-col="${i}" style="min-width:${c.width||130}px"><span class="col-name">${esc(c.name)}</span></th>`)',
+                       'state.columns.map((c,i)=>`<th data-col="${i}" class="${c.computed?\'computed-col\':\'editable-col\'}"><span class="col-name">${esc(c.name)}</span></th>`)',
+                       "header cell classes")
+          replace_once('return `<td class="${cl}" data-r="${r}" data-c="${i}" style="min-width:${c.width||130}px">${handle}<input',
+                       'return `<td class="${cl} ${c.computed?\'computed-col\':\'editable-col\'}" data-r="${r}" data-c="${i}">${handle}<input',
+                       "body cell classes")
+
+          start = "document.addEventListener('pointerup',e=>{if(!fillDrag)return;const drag=fillDrag;fillDrag=null;"
+          end = "\n\n\nlet pinchStartDistance"
+          i = s.find(start)
+          j = s.find(end, i)
+          if i < 0 or j < 0:
+              raise SystemExit("fill handler boundaries not found")
+          fill_handler = r"""document.addEventListener('pointerup',e=>{if(!fillDrag)return;const drag=fillDrag;fillDrag=null;const s=drag.src,d=drag.dest;if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();return;}if(d.r0===s.r0&&d.r1===s.r1&&d.c0===s.c0&&d.c1===s.c1)return;if(drag.mode===2){snapshot();const height=s.r1-s.r0+1,width=s.c1-s.c0+1,matrix=[];for(let r=0;r<height;r++){const row=[];for(let c=0;c<width;c++)row.push(get(s.r0+r,s.c0+c));matrix.push(row);}for(let r=s.r0;r<=s.r1;r++)for(let c=s.c0;c<=s.c1;c++){if(r<d.r0||r>d.r1||c<d.c0||c>d.c1)set(r,c,'');}for(let r=0;r<height;r++)for(let c=0;c<width;c++)set(d.r0+r,d.c0+c,matrix[r][c]);state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};render();save();toast('Диапазон перемещён.');return;}
+          if(state.columns.slice(d.c0,d.c1+1).some(c=>c.computed)){toast('Расчётные столбцы нельзя заполнять вручную.');state.range={...s};paintSelection();return;}snapshot();const height=s.r1-s.r0+1,width=s.c1-s.c0+1,matrix=[];for(let r=0;r<height;r++){const row=[];for(let c=0;c<width;c++)row.push(get(s.r0+r,s.c0+c));matrix.push(row);}const isSeries=drag.mode===0&&height>=2&&width===1&&d.c0===s.c0&&d.c1===s.c1;let seriesStep=NaN;if(isSeries){const stationColumn=state.columns[s.c0]?.type==='station';const nums=matrix.map(x=>stationColumn?parseStation(x[0]):parseNum(x[0]));if(nums.every(Number.isFinite))seriesStep=nums[nums.length-1]-nums[nums.length-2];}for(let r=d.r0;r<=d.r1;r++)for(let c=d.c0;c<=d.c1;c++){if(r>=s.r0&&r<=s.r1&&c>=s.c0&&c<=s.c1)continue;const sr=(r-s.r0+height)%height,sc=(c-s.c0+width)%width;let v=matrix[sr][sc];if(drag.mode===0&&Number.isFinite(seriesStep)&&c===s.c0){const stationColumn=state.columns[c]?.type==='station';const nums=matrix.map(x=>stationColumn?parseStation(x[0]):parseNum(x[0]));const next=nums[nums.length-1]+seriesStep*(r-s.r1);v=stationColumn?formatStation(next):String(Number(next.toFixed(10))).replace('.',',');}if(typeof v==='string'&&v.startsWith('='))v=translatedFormula(v,r-(s.r0+sr),c-(s.c0+sc));set(r,c,v);}state.range={r0:d.r0,c0:d.c0,r1:d.r1,c1:d.c1};state.active={r:d.r0,c:d.c0};render();save();toast(drag.mode===0?'Последовательность заполнена.':'Ячейки скопированы.');});"""
+          s = s[:i] + fill_handler + s[j:]
+
+          replace_once("let pinchStartDistance=0,pinchStartZoom=1,currentGridZoom=1;",
+                       "let pinchStartDistance=0,pinchStartZoom=1,currentGridZoom=1,pinchActivated=false;", "pinch state")
+          replace_once("gridScroll.addEventListener('touchstart',e=>{if(e.touches.length===2){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;pinchStartDistance=touchDistance(e.touches);pinchStartZoom=currentGridZoom;}},{passive:true});",
+                       "gridScroll.addEventListener('touchstart',e=>{if(e.touches.length===2){clearTimeout(longPressTimer);longPressTimer=null;dragging=false;pinchStartDistance=touchDistance(e.touches);pinchStartZoom=currentGridZoom;pinchActivated=false;}},{passive:true});",
+                       "pinch start")
+          replace_once("gridScroll.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchStartDistance>0){e.preventDefault();const next=Math.max(.22,Math.min(1.6,pinchStartZoom*touchDistance(e.touches)/pinchStartDistance));currentGridZoom=Math.round(next*100)/100;$('grid').style.setProperty('--grid-zoom',String(currentGridZoom));}},{passive:false});",
+                       "gridScroll.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinchStartDistance>0){e.preventDefault();const distance=touchDistance(e.touches);if(!pinchActivated&&Math.abs(distance-pinchStartDistance)<7)return;pinchActivated=true;const next=Math.max(.22,Math.min(1.6,pinchStartZoom*distance/pinchStartDistance));currentGridZoom=Math.round(next*100)/100;$('grid').style.setProperty('--grid-zoom',String(currentGridZoom));}},{passive:false});",
+                       "pinch movement threshold")
+          replace_once("const finishPinch=()=>{pinchStartDistance=0;};",
+                       "const finishPinch=()=>{pinchStartDistance=0;pinchActivated=false;};", "pinch finish")
+          replace_once("const drag = fillDrag && (fillDrag.mode===1 || fillDrag.mode===2) ? fillDrag : null;",
+                       "const drag = fillDrag ? fillDrag : null;", "fill drag preview")
+
+          css = """/* Согласованные исправления 2.6.0 */
+          .grid th,.grid td{min-width:58px!important;width:auto!important}
+          .grid th:first-child,.grid td:first-child{position:sticky!important;left:0!important;z-index:8!important}
+          .grid th:first-child{top:0!important;z-index:10!important}
+          .grid th:nth-child(2){position:sticky!important;top:0!important;left:auto!important;z-index:6!important;background:#edf3f6!important;box-shadow:none!important}
+          .grid td:nth-child(2){position:static!important;left:auto!important;z-index:auto!important;box-shadow:none!important}
+          .grid th.editable-col{background:#edf4f8!important;color:#294e63!important}
+          .grid th.computed-col{background:#e5eee9!important;color:#315b49!important}
+          .grid td.editable-col{background:#fff}
+          .grid td.computed-col{background:#f4f8f5}
+          .grid td.selected,.grid td.active{background:#ccebdc!important}
+          .grid td.selected input,.grid td.active input{background:transparent!important}
+          .fill-handle.mode-0{background:#16845a!important;box-shadow:0 0 0 1px #fff!important}
+          .fill-handle.mode-1{background:#e58b24!important;box-shadow:0 0 0 1px #fff!important}
+          .fill-handle.mode-2{background:#176b87!important;box-shadow:0 0 0 1px #fff!important}
+          """
+          if s.count("</style>") != 1:
+              raise SystemExit("Unexpected stylesheet structure")
+          s = s.replace("</style>", css + "\n</style>", 1)
+          html.write_text(s, encoding="utf-8")
+
+          gradle = root / "app/build.gradle"
+          g = gradle.read_text(encoding="utf-8")
+          if 'versionName "2.5.7-test"' not in g or "versionCode 232" not in g:
+              raise SystemExit("Unexpected base Android version metadata")
+          g = g.replace("versionCode 232", "versionCode 233").replace('versionName "2.5.7-test"', 'versionName "2.6.0"')
+          gradle.write_text(g, encoding="utf-8")
+          PY
+      - name: Verify source and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.project.outputs.dir }}" "$RUNNER_TEMP/poperechnik-check.js" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          html = (root / "app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          gradle = (root / "app/build.gradle").read_text(encoding="utf-8")
+          assert "VERSION='2.6.0'" in html
+          assert 'versionName "2.6.0"' in gradle
+          assert "versionCode 233" in gradle
+          assert "fillMode=0;paintSelection()" in html
+          assert "pinchActivated" in html
+          assert ".grid th:nth-child(2)" in html
+          pathlib.Path(sys.argv[2]).write_text(html.split("<script>", 1)[1].split("</script>", 1)[0], encoding="utf-8")
+          PY
+          node --check "$RUNNER_TEMP/poperechnik-check.js"
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+      - name: Archive version 2.6.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.6.0"
+          mkdir -p "$VERSION_DIR"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.6.0_TEST.apk"
+          cd "${{ steps.project.outputs.dir }}"
+          zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.6.0_TEST.zip" .
+          cd "$GITHUB_WORKSPACE"
+          cat > "$VERSION_DIR/README.md" <<'EOF'
+          # Поперечник 2.6.0 — объединённые исправления
+
+          - APK: Poperechnik_2.6.0_TEST.apk
+          - Android-проект: Poperechnik_Android_project_v2.6.0_TEST.zip
+          - Зелёный маркер выполняет заполнение; оранжевый — точное копирование; синий — перемещение.
+          - Заголовок «Пикет» закреплён по вертикали, но не закрепляет ячейки столбца по горизонтали.
+          - Значение толщины дорожной одежды отображается с двумя знаками после запятой; исходное значение не округляется.
+          - Базовая версия: 2.5.7.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR"
+          if ! git diff --cached --quiet; then
+            git commit -m "Build Poperechnik 2.6.0 consolidated fixes"
+            git push origin HEAD:consolidated-2.6.0
+          fi
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.0-test-apk
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Android project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.0-source
+          path: versions/2.6.0/Poperechnik_Android_project_v2.6.0_TEST.zip
+          if-no-files-found: error
+          retention-days: 30
