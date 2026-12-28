@@ -1,1 +1,1 @@
-Temporary source inspection trigger for 2.7.4.
+Run source inspection now that the workflow exists.
