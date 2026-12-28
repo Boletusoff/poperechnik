@@ -1,7 +1,8 @@
-name: Inspect Poperechnik consolidated source
+name: Inspect Poperechnik 2.6.4 source
 on:
   push:
     branches: [consolidated-2.6.0]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -9,41 +10,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract and inspect project
+      - name: Extract current 2.6.4 project
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src"
-          unzip -q versions/2.5.7/Poperechnik_Android_project_v2.5.7_TEST.zip -d "$RUNNER_TEMP/src"
-          HTML="$(find "$RUNNER_TEMP/src" -path '*/app/src/main/assets/www/index.html' -print -quit)"
-          test -s "$HTML"
-          python3 - "$HTML" "$RUNNER_TEMP/src" <<'PY'
+          unzip -q versions/2.6.4/Poperechnik_Android_project_v2.6.4_TEST.zip -d "$RUNNER_TEMP/src"
+          PROJECT="$(find "$RUNNER_TEMP/src" -type f -path '*/app/src/main/assets/www/index.html' -print -quit)"
+          test -s "$PROJECT"
+          ROOT="$(dirname "$(dirname "$(dirname "$(dirname "$(dirname "$PROJECT")")")")")"
+          echo "PROJECT_HTML=$PROJECT"
+          echo "PROJECT_ROOT=$ROOT"
+          python3 - "$PROJECT" "$ROOT" <<'PY'
           import pathlib,re,sys
           p=pathlib.Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
           print("HTML_BYTES",len(s))
-          print("FUNCTIONS")
-          for m in re.finditer(r'\bfunction\s+([A-Za-z_$][\w$]*)',s): print(m.group(1),m.start())
-          print("KEY LINES")
-          keys=["workbookFormulaValue","formulaFor","refreshFormulaRows","rowInputsComplete","displayCellValue","parseStation","formatStation","touchstart","touchmove","touchend","pointerdown","pointermove","pointerup","autoFill","fillHandle","grid-scroll","grid th","grid td","touch-action"]
           lines=s.splitlines()
+          keys=["context","contextMenu","openContext","formatting","openFormatting","rowMenu","addRow","deleteRow","pointerdown","pointermove","pointerup","fillHandle","header-poperechnik","safe-area","dialog"]
           for key in keys:
-            hits=[(i+1,x[:300]) for i,x in enumerate(lines) if key in x]
-            print("KEY",key,"COUNT",len(hits))
-            for h in hits[:10]: print(h)
-          print("CSS")
-          css=s.split("</style>",1)[0]
-          for key in ["grid-scroll","grid th","grid td","touch-action","input[data-r]","first-child","nth-child(2)"]:
-            for m in list(re.finditer(re.escape(key),css))[:5]: print(css[max(0,m.start()-150):m.start()+350])
+            hits=[(i+1,x[:260]) for i,x in enumerate(lines) if key.lower() in x.lower()]
+            print("\nKEY",key,"COUNT",len(hits))
+            for h in hits[:18]: print(h)
           root=pathlib.Path(sys.argv[2])
           for f in root.rglob("build.gradle"):
-            print("BUILD",f); print(f.read_text(encoding="utf-8")[:8000])
+            print("\nBUILD",f); print(f.read_text(encoding="utf-8")[:5000])
           for f in root.rglob("AndroidManifest.xml"):
-            print("MANIFEST",f); print(f.read_text(encoding="utf-8")[:5000])
+            print("\nMANIFEST",f); print(f.read_text(encoding="utf-8")[:3000])
           PY
-      - name: Export full Android project
+      - name: Upload full extracted source for review
         uses: actions/upload-artifact@v4
         with:
-          name: Poperechnik-2.5.7-source-export
+          name: Poperechnik-2.6.4-source-review
           path: ${{ runner.temp }}/src/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
