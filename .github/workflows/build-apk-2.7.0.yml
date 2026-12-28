@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="versions/2.7.0/Poperechnik_Android_project_v2.7.0_TEST.zip"
+          ARCHIVE="versions/2.6.9/Poperechnik_Android_project_v2.6.9_TEST.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik-2.7.0/source"
