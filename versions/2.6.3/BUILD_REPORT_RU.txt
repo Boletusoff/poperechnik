@@ -1,0 +1,4 @@
+Поперечник 2.6.3 — отчёт сборки
+Проект извлечён из Poperechnik_Android_project_v2.6.3_TEST.zip.
+Выполнены проверки метаданных версии, синтаксиса JavaScript, сборка Gradle assembleDebug и сверка сертификата APK с постоянным debug.keystore.
+Физическая проверка на Android-телефоне не выполнялась.
