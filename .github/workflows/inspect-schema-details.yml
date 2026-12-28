@@ -19,7 +19,11 @@ jobs:
           python3 - "$HTML" <<'PY'
           import pathlib,re,sys
           s=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          for key in ["defaultColumns","function workbookFormulaValue","function valueAt","function refreshFormulaRows","function rowInputsComplete","function displayCellValue"]:
+          for key in ["function workbookFormulaValue","function valueAt","function refreshFormulaRows","function formulaFor","function rowInputsComplete","function displayCellValue","function applyFill","function autofill","function addRows","function setRange"]:
+            i=s.find(key)
+            print("\\n###",key,"OFFSET",i)
+            if i>=0: print(s[max(0,i-300):i+9000])
+          for key in ["defaultColumns"]:
             i=s.find(key)
             print("\\n###",key,"OFFSET",i)
             if i>=0: print(s[max(0,i-500):i+6000])
@@ -29,6 +33,10 @@ jobs:
             if "excelCol" in x: print(x[:1200])
           print("\\n--- CSS and touch handler anchors ---")
           lines=s.splitlines()
+          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number","pinch","touches.length","pointerType","selectAllCorner"]:
+            hits=[i+1 for i,l in enumerate(lines) if key in l]
+            print("\\n",key,hits[:40])
+            for n in hits[:8]: print(n,lines[n-1][:2500])
           for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number"]:
             hits=[i+1 for i,l in enumerate(lines) if key in l]
             print(key,hits[:30])
