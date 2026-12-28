@@ -6,6 +6,7 @@ on:
       - consolidated-2.6.0
     paths:
       - ".github/workflows/build-apk-2.6.5.yml"
+      - "scripts/prepare_2_6_5.py.gz.b64"
   workflow_dispatch:
 
 permissions:
