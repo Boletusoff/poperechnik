@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect exact calculation identifiers and UI handlers
+      - name: Inspect exact calculation identifiers and UI handlers (retry)
         shell: bash
         run: |
           set -euo pipefail
@@ -31,23 +31,12 @@ jobs:
             i=s.find(key)
             print("\\n###",key,"OFFSET",i)
             if i>=0: print(s[max(0,i-500):i+6000])
-          print("\\n--- column objects ---")
-          for m in re.finditer(r'\\{[^{}]{0,800}?(?:id|excelCol):[^{}]{0,400}?\\}',s):
-            x=m.group(0)
-            if "excelCol" in x: print(x[:1200])
           print("\\n--- CSS and touch handler anchors ---")
           lines=s.splitlines()
-          for key in ["grid-scroll","grid th","grid td","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number","pinch","touches.length","pointerType","selectAllCorner","font-size","min-width","padding-bottom"]:
+          for key in ["grid-scroll","grid th","grid td","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number","pinch","touches.length","pointerType","font-size","min-width","padding-bottom"]:
             hits=[i+1 for i,l in enumerate(lines) if key in l]
             print("\\n",key,hits[:30])
             for n in hits[:6]: print(n,lines[n-1][:3000])
-          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number"]:
-            hits=[i+1 for i,l in enumerate(lines) if key in l]
-            print("\\n",key,hits[:40])
-            for n in hits[:8]: print(n,lines[n-1][:2500])
-          for key in ["grid-scroll","grid th","touch-action","pointerdown","pointermove","pointerup","touchstart","touchmove","fill-handle","row-number"]:
-            hits=[i+1 for i,l in enumerate(lines) if key in l]
-            print(key,hits[:30])
           PY
       - uses: actions/upload-artifact@v4
         with:
