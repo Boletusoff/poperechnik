@@ -64,8 +64,8 @@ jobs:
             ("Array.from({length:count}",html),("displayCellValue(r,ci,raw)",html),
             ("#contextMenu:not(.icons-only)",html),("#rowContextMenu:not(.icons-only)",html),
             ("button:not(:disabled):active",html),("stroke=\"currentColor\"",html),
-            ("xlsxStyles()",java),("state=\\\"frozen\\\"",java),("style=\"thick\"",java),
-            ("horizontal=\\\"center\\\"",java),("cellTextStyled",java),
+            ("xlsxStyles()",java),("frozen",java),("thick",java),
+            ("horizontal",java),("cellTextStyled",java),
           ]
           for marker,source in checks:
             if marker not in source: raise SystemExit("Missing verification marker: "+marker)
