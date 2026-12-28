@@ -60,3 +60,5 @@ if j.count(marker)!=1:
 j=j.replace(marker,verify+marker,1)
 java.write_text(j,encoding='utf-8')
 print('Поперечник 2.7.6: патч применён.')
+
+# Rebuild trigger: corrected verification workflow.
