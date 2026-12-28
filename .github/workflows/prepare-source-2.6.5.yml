@@ -1,0 +1,48 @@
+name: Prepare Poperechnik 2.6.5 source artifact
+
+on:
+  push:
+    branches:
+      - consolidated-2.6.0
+    paths:
+      - ".github/workflows/prepare-source-2.6.5.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout consolidated branch
+        uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+
+      - name: Verify and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.6.5/Poperechnik_Android_project_v2.6.5_TEST.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik-source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik-source/unpacked"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik-source/unpacked" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle" || test -s "$PROJECT_DIR/app/build.gradle.kts"
+          printf 'Source archive: %s\nProject root: %s\n' "$ARCHIVE" "$PROJECT_DIR" > "$RUNNER_TEMP/poperechnik-source/SOURCE_TRANSFER_REPORT.txt"
+          find "$PROJECT_DIR" -maxdepth 3 -type f | sort >> "$RUNNER_TEMP/poperechnik-source/SOURCE_TRANSFER_REPORT.txt"
+          cd "$PROJECT_DIR"
+          zip -qr "$RUNNER_TEMP/poperechnik-source/Poperechnik_2.6.5_EXTRACTED_SOURCE.zip" .
+
+      - name: Upload extracted source for secure handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.5-extracted-source
+          path: |
+            ${{ runner.temp }}/poperechnik-source/Poperechnik_2.6.5_EXTRACTED_SOURCE.zip
+            ${{ runner.temp }}/poperechnik-source/SOURCE_TRANSFER_REPORT.txt
+          if-no-files-found: error
+          retention-days: 7
