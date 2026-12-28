@@ -6,7 +6,6 @@ on:
     branches:
       - consolidated-2.6.0
     paths:
-      - ".github/workflows/build-apk-2.6.4.yml"
       - "versions/2.6.4/Poperechnik_Android_project_v2.6.4_TEST.zip"
 
 permissions:
