@@ -1,0 +1,282 @@
+name: Build Poperechnik 2.6.1 consolidated fixes
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-apk-2.6.1.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout consolidated branch
+        uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Restore stable test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+
+      - name: Create stable debug signing key if cache is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Extract the complete 2.6.0 project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.6.0/Poperechnik_Android_project_v2.6.0_TEST.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik/source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik/source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve 2.6.0 sources, APK, build outputs, and caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="${{ steps.project.outputs.dir }}"
+          WWW="$PROJECT_DIR/app/src/main/assets/www"
+          cp "$WWW/index.html" "$WWW/index-2.6.0-backup.html"
+          cp "$PROJECT_DIR/README_RU.txt" "$PROJECT_DIR/README_RU_2.6.0_backup.txt"
+          cp "$PROJECT_DIR/TEST_REPORT_RU.txt" "$PROJECT_DIR/TEST_REPORT_RU_2.6.0_backup.txt"
+          if [[ -d "$PROJECT_DIR/app/build" ]]; then
+            cp -a "$PROJECT_DIR/app/build" "$PROJECT_DIR/app/build-2.6.0-backup"
+          fi
+          if [[ -d "$PROJECT_DIR/.gradle" ]]; then
+            cp -a "$PROJECT_DIR/.gradle" "$PROJECT_DIR/.gradle-2.6.0-backup"
+          fi
+
+      - name: Apply the consolidated 2.6.1 source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="${{ steps.project.outputs.dir }}"
+          python3 - <<'PY'
+          import base64
+          import pathlib
+          import subprocess
+          import sys
+          import zlib
+
+          encoded = pathlib.Path("scripts/prepare_2_6_1.py.z.b64").read_text(encoding="ascii").strip()
+          script = zlib.decompress(base64.b64decode(encoded))
+          target = pathlib.Path("/tmp/prepare_2_6_1.py")
+          target.write_bytes(script)
+          subprocess.run([sys.executable, str(target), "${{ steps.project.outputs.dir }}"], check=True)
+
+          root = pathlib.Path("${{ steps.project.outputs.dir }}")
+          html_path = root / "app/src/main/assets/www/index.html"
+          html = html_path.read_text(encoding="utf-8")
+          if html.count("VERSION='2.6.0'") != 1:
+              raise SystemExit("Unexpected source app version")
+          html = html.replace("VERSION='2.6.0'", "VERSION='2.6.1'")
+          html_path.write_text(html, encoding="utf-8")
+
+          gradle_path = root / "app/build.gradle"
+          gradle = gradle_path.read_text(encoding="utf-8")
+          if gradle.count("versionCode 233") != 1 or gradle.count('versionName "2.6.0"') != 1:
+              raise SystemExit("Unexpected Android version metadata")
+          gradle = gradle.replace("versionCode 233", "versionCode 234")
+          gradle = gradle.replace('versionName "2.6.0"', 'versionName "2.6.1"')
+          if 'applicationId "ru.poperechnik.test228"' not in gradle:
+              raise SystemExit("The existing applicationId must remain unchanged")
+          gradle_path.write_text(gradle, encoding="utf-8")
+
+          sw_path = root / "app/src/main/assets/www/sw.js"
+          sw = sw_path.read_text(encoding="utf-8")
+          if "poperechnik-v16" not in sw:
+              raise SystemExit("Unexpected service-worker cache version")
+          sw_path.write_text(sw.replace("poperechnik-v16", "poperechnik-v17"), encoding="utf-8")
+
+          manifest_path = root / "app/src/main/assets/www/manifest.webmanifest"
+          import json
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          manifest["name"] = "Поперечник: инженерные расчёты"
+          manifest["short_name"] = "Поперечник"
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+          readme = """ПОПЕРЕЧНИК — Android-проект версии 2.6.1-test
+
+Основа — полный исходный проект 2.6.0. Существующие расчётные зависимости и формулы сохранены.
+Ключ пользовательских данных localStorage остаётся poperechnik.sheet.v3.
+Android applicationId остаётся ru.poperechnik.test228; обновление устанавливается поверх 2.6.0.
+
+Основные изменения 2.6.1:
+- Зелёный режим — обычное выделение; оранжевый — копирование и автозаполнение; фиолетовый — перемещение.
+- Пикетаж ПК+ поддерживает автозаполнение с шагом по двум и более исходным значениям, включая произвольные и десятичные интервалы.
+- Числовые результаты отображаются с пятью знаками после запятой.
+- Для расчётных ячеек строка формул показывает только =результат; исходные формулы остаются внутри таблицы и защищены.
+- Добавлена команда «Очистить» без удаления строк/столбцов и без стирания расчётных формул.
+- Добавлено выделение целого столбца нажатием на заголовок; обычное касание ячейки сбрасывает выделение строки/столбца.
+- Добавлено меню форматирования: размер, гарнитура GOST Type B/Arial/Times New Roman, жирный, курсив, выравнивание, цвет шапки и линейки строк. Заливка рабочих ячеек остаётся белой.
+- Экранная клавиатура не меняет подписи клавиш для ПК+; отрицательный пикетаж запрещён.
+- Профиль получил более читаемые пропорции и размерные подписи нижних наклонных расстояний, вертикали и откосов.
+
+Старые APK, исходные файлы, промежуточные результаты сборки и кэш 2.6.0 сохраняются в резервных копиях внутри проекта.
+"""
+          (root / "README_RU.txt").write_text(readme, encoding="utf-8")
+          PY
+
+      - name: Verify source and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ steps.project.outputs.dir }}" "$RUNNER_TEMP/poperechnik-check.js" <<'PY'
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          html = (root / "app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          gradle = (root / "app/build.gradle").read_text(encoding="utf-8")
+          assert "STORE='poperechnik.sheet.v3', VERSION='2.6.1'" in html
+          assert "FORMAT_KEY='poperechnik.formatting.v1'" in html
+          assert "function formulaBarValue" in html
+          assert "function clearSelectionContents" in html
+          assert 'data-action="clear"' in html
+          assert "scaleX=570/" in html and "scaleY=190/" in html
+          assert "formatNum(n,5)" in html
+          assert "fillMode=1;paintSelection()" in html
+          assert "versionCode 234" in gradle
+          assert 'versionName "2.6.1"' in gradle
+          assert 'applicationId "ru.poperechnik.test228"' in gradle
+          assert "poperechnik-v17" in (root / "app/src/main/assets/www/sw.js").read_text(encoding="utf-8")
+          assert "index-2.6.0-backup.html" in [p.name for p in (root / "app/src/main/assets/www").iterdir()]
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          pathlib.Path(sys.argv[2]).write_text(script, encoding="utf-8")
+          PY
+          node --check "$RUNNER_TEMP/poperechnik-check.js"
+          node --check "${{ steps.project.outputs.dir }}/app.js"
+          node --check "${{ steps.project.outputs.dir }}/check.js"
+
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK uses the persistent debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk"
+          KEY="$HOME/.android/debug.keystore"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore "$KEY" -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+
+      - name: Write final test report
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="${{ steps.project.outputs.dir }}"
+          cat > "$PROJECT_DIR/TEST_REPORT_RU.txt" <<'EOF'
+ОТЧЁТ ПРОВЕРКИ ПОПЕРЕЧНИКА 2.6.1-test
+
+Основа: полный исходный проект 2.6.0. Исходные формулы и ключ пользовательских данных poperechnik.sheet.v3 сохранены.
+
+Проверки JavaScript:
+- Встроенный JavaScript из index.html прошёл node --check.
+- app.js и check.js прошли node --check.
+
+Интерактивные браузерные проверки Chromium, выполненные при подготовке исходников:
+- Пикетаж 0+00, 0+20 продолжает ряд 0+40, 0+60, 0+80.
+- Произвольный шаг 15 м продолжает 0+00, 0+15 как 0+30, 0+45, 0+60.
+- Три исходных числа 1, 3, 5 продолжаются как 7, 9; одиночная ячейка копируется.
+- Зелёное протягивание меняет только выделение; оранжевое заполняет; фиолетовое перемещает диапазон.
+- Проверены формула =число в строке формул, защита расчётных формул при очистке и копирование вычисленного значения без формулы.
+- Проверены выделение строки/столбца, сброс выделения обычным касанием, меню «Очистить».
+- Проверены сохранение форматирования, короткое/долгое нажатие «Выделить всё», undo/redo и сдвиг форматирования при добавлении строки.
+- Проверены статичный вид клавиатуры для ПК+, запрет отрицательного пикетажа и вставка ссылок формул по одному разу.
+- Проверена интерполяция для неравномерных пикетов, включая ПК 0+07,50.
+- Проверена прокрутка к активной ячейке при 120+ строках и открытой клавиатуре.
+
+Сборка:
+- Android APK собран Gradle в GitHub Actions.
+- Подпись APK проверена сравнением SHA-256 сертификата с сохранённым debug.keystore.
+- Физическая проверка установки и работы на телефоне пользователем ещё требуется.
+EOF
+
+      - name: Archive version 2.6.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.6.1"
+          mkdir -p "$VERSION_DIR"
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.6.1_TEST.apk"
+          cd "${{ steps.project.outputs.dir }}"
+          zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.6.1_TEST.zip" .
+          zip -T "$VERSION_DIR/Poperechnik_Android_project_v2.6.1_TEST.zip"
+          cd "$GITHUB_WORKSPACE"
+          cat > "$VERSION_DIR/README.md" <<'EOF'
+# Поперечник 2.6.1 — объединённые исправления
+
+- APK: Poperechnik_2.6.1_TEST.apk
+- Полный Android-проект: Poperechnik_Android_project_v2.6.1_TEST.zip
+- Основа: полный проект 2.6.0; предыдущие версии и промежуточные материалы сохранены.
+- applicationId и ключ локальных данных сохранены для обновления поверх 2.6.0.
+- Сборка и подпись проверены в GitHub Actions; физический тест на телефоне остаётся за пользователем.
+EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR"
+          if ! git diff --cached --quiet; then
+            git commit -m "Build Poperechnik 2.6.1 consolidated fixes"
+            git push origin HEAD:consolidated-2.6.0
+          fi
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.1-test-apk
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload complete Android project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.6.1-source
+          path: versions/2.6.1/Poperechnik_Android_project_v2.6.1_TEST.zip
+          if-no-files-found: error
+          retention-days: 30
