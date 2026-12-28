@@ -88,6 +88,12 @@ jobs:
           replace_once("if(action==='fill'){if(state.columns[b.c0]?.computed){toast('Расчётный столбец нельзя заполнять вручную.');return;}fillMode=1;paintSelection();toast('Режим заполнения включён. Потяни маркер выделения.');return;}",
                        "if(action==='fill'){if(state.columns[b.c0]?.computed){toast('Расчётный столбец нельзя заполнять вручную.');return;}fillMode=0;paintSelection();toast('Режим заполнения включён. Потяни зелёный маркер выделения.');return;}",
                        "fill menu default")
+          replace_once("function longKeyboardAction(key){if(key==='delete')",
+                       "function longKeyboardAction(key){if(key==='0'){insertDecimal();return;}if(key==='delete')",
+                       "long press zero for decimal")
+          replace_once("if(!['delete','sign','mem','clear','8','9','decimal-history'].includes(key))return;",
+                       "if(!['0','delete','sign','mem','clear','8','9','decimal-history'].includes(key))return;",
+                       "enable zero long press")
           replace_once("$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;const r=+inp.dataset.r,c=+inp.dataset.c;",
                        "$('gridBody').addEventListener('pointerdown',e=>{const inp=e.target.closest('input[data-r]');if(!inp)return;$('gridBody').querySelectorAll('tr.row-selected').forEach(x=>x.classList.remove('row-selected'));const r=+inp.dataset.r,c=+inp.dataset.c;",
                        "clear row selection")
