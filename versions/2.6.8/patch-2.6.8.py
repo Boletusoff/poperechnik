@@ -67,43 +67,12 @@ for name in ['ic_launcher.png','ic_launcher_foreground.png','ic_launcher_image.p
     canvas.alpha_composite(art,((1024-size[0])//2,(1024-size[1])//2))
     canvas.save(p,optimize=True)
 
-# Header: keep full-width banner, slightly scale down its two foreground elements and lower them.
-header=root/'app/src/main/assets/www/header-poperechnik-silver.png'
-try:
-    import cv2, numpy as np
-    im=Image.open(header).convert('RGB')
-    arr=np.array(im)
-    h,w=arr.shape[:2]
-    # Build masks for navy/yellow foreground artwork only, excluding green lower stripe.
-    hsv=cv2.cvtColor(arr,cv2.COLOR_RGB2HSV)
-    mask=np.zeros((h,w),np.uint8)
-    roi=hsv[:int(h*.84),:,:]
-    navy=((roi[:,:,0]>90)&(roi[:,:,0]<135)&(roi[:,:,1]>65)&(roi[:,:,2]<170))
-    yellow=((roi[:,:,0]>18)&(roi[:,:,0]<42)&(roi[:,:,1]>120)&(roi[:,:,2]>150))
-    mask[:int(h*.84),:][navy|yellow]=255
-    # Inpaint only the colored drawing/text, leaving silver banner and green strip intact.
-    clean=cv2.inpaint(arr,mask,7,cv2.INPAINT_TELEA)
-    fg=np.zeros_like(arr); fg[mask>0]=arr[mask>0]
-    # Split the wordmark and cross-section sketch into their respective regions.
-    for x0,x1,y0,y1,scale,dy in [(65,1285,55,285,.96,5),(1350,2010,35,285,.96,5)]:
-        submask=mask[y0:y1,x0:x1]
-        ys,xs=np.where(submask>0)
-        if len(xs)==0: continue
-        xlo,xhi=x0+xs.min(),x0+xs.max()+1
-        ylo,yhi=y0+ys.min(),y0+ys.max()+1
-        crop=Image.fromarray(arr[ylo:yhi,xlo:xhi]).convert('RGBA')
-        alpha=Image.fromarray(mask[ylo:yhi,xlo:xhi])
-        crop.putalpha(alpha)
-        cw,ch=crop.size
-        nw,nh=max(1,int(cw*scale)),max(1,int(ch*scale))
-        crop=crop.resize((nw,nh),Image.Resampling.LANCZOS)
-        # Composite only the foreground pixels; the inpainted silver plate remains visible.
-        base=Image.fromarray(clean).convert('RGBA')
-        px=xlo+(cw-nw)//2; py=ylo+(ch-nh)//2+dy
-        base.alpha_composite(crop,(px,py))
-        clean=np.array(base.convert('RGB'))
-    Image.fromarray(clean).save(header,optimize=True)
-except ImportError:
-    print('HEADER_IMAGE_NOTE: cv2/numpy unavailable; kept original banner image')
+# Restore the untouched approved full-width banner from the original 2.6.7 source.
+import zipfile
+base_archive=Path('versions/2.6.7/Poperechnik_Android_project_v2.6.7_TEST.zip')
+with zipfile.ZipFile(base_archive) as z:
+    candidates=[name for name in z.namelist() if name.endswith('app/src/main/assets/www/header-poperechnik-silver.png')]
+    if len(candidates)!=1: raise SystemExit(f'Expected one original banner asset, got {len(candidates)}')
+    header.write_bytes(z.read(candidates[0]))
 
 print('PATCH_268_OK')
