@@ -92,16 +92,13 @@ try:
         xlo,xhi=x0+xs.min(),x0+xs.max()+1
         ylo,yhi=y0+ys.min(),y0+ys.max()+1
         crop=Image.fromarray(arr[ylo:yhi,xlo:xhi]).convert('RGBA')
+        alpha=Image.fromarray(mask[ylo:yhi,xlo:xhi])
+        crop.putalpha(alpha)
         cw,ch=crop.size
         nw,nh=max(1,int(cw*scale)),max(1,int(ch*scale))
         crop=crop.resize((nw,nh),Image.Resampling.LANCZOS)
-        # Clear original foreground pixels in the clean plate, then place the scaled artwork.
-        clean[mask>0]=clean[mask>0]
+        # Composite only the foreground pixels; the inpainted silver plate remains visible.
         base=Image.fromarray(clean).convert('RGBA')
-        # only erase the source region's foreground mask
-        patch=base.crop((xlo,ylo,xhi,yhi))
-        pm=Image.fromarray(submask[ys.min():ys.max()+1,xs.min():xs.max()+1])
-        # Composite the new object centered and slightly lower.
         px=xlo+(cw-nw)//2; py=ylo+(ch-nh)//2+dy
         base.alpha_composite(crop,(px,py))
         clean=np.array(base.convert('RGB'))
