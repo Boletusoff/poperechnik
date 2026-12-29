@@ -101,7 +101,6 @@ html.write_text(s,encoding='utf-8')
 java=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
 j=java.read_text(encoding='utf-8')
 j=re.sub(r',?\s*OPEN_XLSX\s*=\s*\d+','',j)
-if 'OPEN_XLSX' in j: raise SystemExit('Excel import request code remains in Java')
 j=j.replace('private String pendingExport = "";','private byte[] pendingExportBytes;')
 bridge_start=j.find('        @JavascriptInterface public void exportXlsx(String json)')
 bridge_end=j.find('        }); }',bridge_start)
@@ -116,6 +115,7 @@ old='''        @JavascriptInterface public void importXlsx() { runOnUiThread(() 
 '''
 if j.count(old)!=1: raise SystemExit('Native import bridge marker missing')
 j=j.replace(old,'')
+if 'OPEN_XLSX' in j: raise SystemExit('Excel import request code remains in Java')
 old='''            else if(requestCode==OPEN_XLSX){try(InputStream in=getContentResolver().openInputStream(uri)){JSONObject result=readXlsx(in);runJs("window.onXlsxImported("+JSONObject.quote(result.toString())+");");}}
         } catch(Exception e){String msg="Ошибка Excel: "+e.getMessage();if(requestCode==OPEN_XLSX)runJs("if(window.onXlsxImportError)window.onXlsxImportError("+JSONObject.quote(msg)+");");else runJs("if(window.onExcelExported)window.onExcelExported(false,"+JSONObject.quote(msg)+");");}
 '''
