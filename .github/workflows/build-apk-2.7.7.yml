@@ -1,4 +1,5 @@
 name: Build Poperechnik 2.7.7 test APK
+# Re-run after the native XLSX pre-validation update
 
 on:
   push:
