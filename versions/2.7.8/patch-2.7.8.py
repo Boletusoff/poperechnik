@@ -115,7 +115,6 @@ old='''        @JavascriptInterface public void importXlsx() { runOnUiThread(() 
 '''
 if j.count(old)!=1: raise SystemExit('Native import bridge marker missing')
 j=j.replace(old,'')
-if 'OPEN_XLSX' in j: raise SystemExit('Excel import request code remains in Java')
 old='''            else if(requestCode==OPEN_XLSX){try(InputStream in=getContentResolver().openInputStream(uri)){JSONObject result=readXlsx(in);runJs("window.onXlsxImported("+JSONObject.quote(result.toString())+");");}}
         } catch(Exception e){String msg="Ошибка Excel: "+e.getMessage();if(requestCode==OPEN_XLSX)runJs("if(window.onXlsxImportError)window.onXlsxImportError("+JSONObject.quote(msg)+");");else runJs("if(window.onExcelExported)window.onExcelExported(false,"+JSONObject.quote(msg)+");");}
 '''
@@ -123,6 +122,7 @@ new='''        } catch(Exception e){String msg="Ошибка Excel: "+e.getMessa
 '''
 if j.count(old)!=1: raise SystemExit('Native import result block marker missing')
 j=j.replace(old,new)
+if 'OPEN_XLSX' in j: raise SystemExit('Excel import request code remains in Java')
 start=j.find('    private JSONObject readXlsx(InputStream input)throws Exception{')
 end=j.find('    private static Document parse(byte[] bytes)throws Exception{',start)
 if start<0 or end<0: raise SystemExit('Native XLSX import parser boundaries missing')
