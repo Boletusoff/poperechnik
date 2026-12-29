@@ -1,0 +1,140 @@
+name: Build Poperechnik 2.8.8
+on:
+  push:
+    branches: [consolidated-2.6.0]
+    paths:
+      - ".github/workflows/build-apk-2.8.8.yml"
+      - "scripts/patch_2_8_8.py"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: poperechnik-2.8.8-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+      - name: Restore 2.8.7 project and apply 2.8.8 changes
+        run: |
+          set -euo pipefail
+          unzip -t versions/2.8.7/Poperechnik_Android_project_v2.8.7_TEST.zip
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.7/Poperechnik_Android_project_v2.8.7_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
+          test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
+          python3 scripts/patch_2_8_8.py "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Verify source changes and JavaScript
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" "$RUNNER_TEMP/check.js" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          h=(p/'app/src/main/assets/www/index.html').read_text()
+          j=(p/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
+          g=(p/'app/build.gradle').read_text()
+          sw=(p/'app/src/main/assets/www/sw.js').read_text()
+          checks=[
+            ("VERSION='2.8.8'",h),
+            ("STORE='poperechnik.sheet.v3'",h),
+            ('id="saveNow"',h),('id="undo"',h),('id="redo"',h),
+            ('id="exportExcel"',h),('id="exportPdf"',h),('id="pinToolbar"',h),
+            ('background:#d9efff!important',h),
+            ('transform:scale(.85)!important;transform-origin:center bottom',h),
+            ('background:#d71920!important;color:#fff!important',h),
+            ("previewSheet.addEventListener('touchmove'",h),
+            ("pageSize:'A4',orientation:'landscape'",h),
+            ("final int pageW = 842, pageH = 595; // A4 landscape",j),
+            ("Explicit full grid",j),
+            ("Строка таблицы не помещается на лист A4",j),
+            ('<left style=\\"thin\\"',j),('<right style=\\"thin\\"',j),
+            ("versionCode 262",g),('versionName "2.8.8"',g),
+            ("poperechnik-v44",sw)
+          ]
+          for marker,source in checks:
+            assert marker in source, "Missing " + marker
+          assert "profileZoomIn" not in h and "profileZoomOut" not in h and "profileZoomReset" not in h
+          assert "Math.max(1f, Math.min(10f" in j
+          assert "private void writeXlsx" in j and "styleId(false,border)" in j
+          Path(sys.argv[2]).write_text(h.split("<script>",1)[1].split("</script>",1)[0])
+          PY
+          node --check "$RUNNER_TEMP/check.js"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Ensure stable debug signing key
+        run: |
+          mkdir -p ~/.android
+          if [[ ! -s ~/.android/debug.keystore ]]; then keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000; fi
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
+          test "$EXPECTED" = "$ACTUAL"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='262' versionName='2.8.8'"
+      - name: Package version files
+        run: |
+          set -euo pipefail
+          D="$GITHUB_WORKSPACE/versions/2.8.8"; mkdir -p "$D"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$D/Poperechnik_2.8.8_TEST.apk"
+          (cd "$PROJECT_DIR" && zip -qr "$D/Poperechnik_Android_project_v2.8.8_TEST.zip" . -x './.gradle/*' './.gradle-*-backup/*' './app/build/*')
+          unzip -t "$D/Poperechnik_Android_project_v2.8.8_TEST.zip"
+          cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.8.8 — отчёт тестовой сборки
+          Основа: полный проект 2.8.7; рабочая ветка consolidated-2.6.0. main не изменялась.
+          Excel: сетка всех ячеек тела ведомости — тонкие вертикальные и горизонтальные границы, включая пустые ячейки; внешний контур таблицы и контур шапки остаются толстыми.
+          PDF: формат A4, альбомная ориентация; шрифт ячеек уменьшен до 7 pt, шрифт заголовков до 6.5 pt; полная сетка таблицы, толстый внешний контур и толстая рамка шапки.
+          Панель команд: порядок «Сохранить, Отменить, Повторить, Excel, PDF, Скрепка»; кнопки Excel и PDF уже.
+          Контекстное меню: постоянный светло-синий цвет клавиши «Интерполяция».
+          Шапка: изображение с надписью и эскизом уменьшено на 15% с привязкой к нижнему краю.
+          Экран поперечника: переработан в техническую схему с размерными обозначениями, параллельными измеряемым линиям, центральной осью и оранжевыми контрольными точками. Убраны кнопки +/−/процент/сброс; масштабирование жестом двумя пальцами. Кнопка закрытия — красный квадрат с белым X, закреплённый в правом верхнем углу вне масштабируемой области.
+          Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
+          Проверки: patch script, JavaScript syntax, Gradle clean assembleDebug, applicationId/versionCode/versionName, подпись APK и структура ZIP проекта.
+          Не выполнено: фактическая проверка отображения на физическом телефоне и визуальная сверка готового экрана поперечника с PDF-образцом на устройстве.
+          EOF
+          printf 'Поперечник 2.8.8 — тестовая сборка. APK, полный Android-проект и отчёт находятся в этой папке. Основа — 2.8.7; рабочая ветка consolidated-2.6.0; main не изменялась.\n' > "$D/README.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.8-test-build
+          path: |
+            versions/2.8.8/Poperechnik_2.8.8_TEST.apk
+            versions/2.8.8/Poperechnik_Android_project_v2.8.8_TEST.zip
+            versions/2.8.8/BUILD_REPORT_RU.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit generated version files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch origin consolidated-2.6.0
+            git reset --soft origin/consolidated-2.6.0
+            git add versions/2.8.8/Poperechnik_2.8.8_TEST.apk versions/2.8.8/Poperechnik_Android_project_v2.8.8_TEST.zip versions/2.8.8/BUILD_REPORT_RU.txt versions/2.8.8/README.txt
+            if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
+            git commit -m "Build Poperechnik 2.8.8 test APK"
+            if git push origin HEAD:consolidated-2.6.0; then exit 0; fi
+            sleep 3
+          done
+          exit 1
