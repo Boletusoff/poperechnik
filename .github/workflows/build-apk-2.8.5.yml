@@ -3,7 +3,6 @@ on:
   push:
     branches: [consolidated-2.6.0]
     paths:
-      - "versions/2.8.5/patch-2.8.5.diff.gz.b64"
       - ".github/workflows/build-apk-2.8.5.yml"
   workflow_dispatch:
 permissions:
@@ -24,29 +23,73 @@ jobs:
           unzip -q versions/2.8.4/Poperechnik_Android_project_v2.8.4_TEST.zip -d "$RUNNER_TEMP/poperechnik"
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/build.gradle"
-          base64 -d versions/2.8.5/patch-2.8.5.diff.gz.b64 | gzip -dc | patch --batch -p1 -d "$PROJECT_DIR"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          hp=root/'app/src/main/assets/www/index.html'
+          h=hp.read_text()
+          h=h.replace('#toast{display:none!important}','#toast{display:block!important}',1)
+          old='<div class="profile-preview-body"><div class="profile-preview-controls"><button id="profileZoomOut" type="button" aria-label="Уменьшить">−</button><span id="profileZoomValue">100%</span><button id="profileZoomIn" type="button" aria-label="Увеличить">+</button><button id="profileZoomReset" type="button" aria-label="Сбросить масштаб">↺</button></div><div class="profile-preview-sheet" id="profilePreviewSheet"><svg id="profilePreviewSvg" viewBox="0 0 720 300" role="img" aria-label="Просмотр поперечного профиля"></svg></div><div class="profile-preview-summary" id="profilePreviewArea">S = — м²</div></div>'
+          new='<div class="profile-preview-body"><div class="profile-preview-sheet" id="profilePreviewSheet"><svg id="profilePreviewSvg" viewBox="0 0 720 300" role="img" aria-label="Просмотр поперечного профиля"></svg></div><div class="profile-preview-summary" id="profilePreviewArea">S = — м²</div></div>'
+          assert old in h, 'Profile controls markup not found'
+          h=h.replace(old,new,1)
+          a=h.index('let profilePreviewZoom=1;')
+          b=h.index("$('contextMenu').addEventListener('click'",a)
+          profile_js="""let profilePreviewZoom=1,profilePinchStart=0,profilePinchZoom=1;function applyProfilePreviewZoom(){const sheet=$('profilePreviewSheet');sheet.style.width=(100*profilePreviewZoom)+'%';}function openProfilePreview(){updateProfile();$('profilePreviewTitle').textContent='Поперечник';$('profilePreviewSvg').innerHTML=$('profile').innerHTML;$('profilePreviewSvg').setAttribute('viewBox',$('profile').getAttribute('viewBox')||'0 0 720 300');$('profilePreviewArea').textContent=$('profileArea').textContent;profilePreviewZoom=1;applyProfilePreviewZoom();$('profilePreview').classList.add('open');hideKeyboard();}function closeProfilePreview(){$('profilePreview').classList.remove('open');} $('profilePreviewClose').addEventListener('click',closeProfilePreview);const profileSheet=$('profilePreviewSheet');const profileTouchDistance=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);profileSheet.addEventListener('touchstart',e=>{if(e.touches.length===2){profilePinchStart=profileTouchDistance(e);profilePinchZoom=profilePreviewZoom;}},{passive:true});profileSheet.addEventListener('touchmove',e=>{if(e.touches.length===2&&profilePinchStart>0){e.preventDefault();profilePreviewZoom=Math.max(.5,Math.min(3,profilePinchZoom*profileTouchDistance(e)/profilePinchStart));applyProfilePreviewZoom();}},{passive:false});const endProfilePinch=()=>{profilePinchStart=0;};profileSheet.addEventListener('touchend',endProfilePinch,{passive:true});profileSheet.addEventListener('touchcancel',endProfilePinch,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profilePreview').classList.contains('open'))closeProfilePreview();});"""
+          h=h[:a]+profile_js+h[b:]
+          a=h.index('function exportPdf(){')
+          b=h.index('window.onPdfExported=',a)
+          pdf_js="""function exportPdf(){try{commitPendingEdit();save();if(!window.AndroidFiles||typeof AndroidFiles.exportPdf!=='function'){toast('Экспорт PDF недоступен: системный модуль не подключён.');return;}const headers=state.columns.map(c=>c.name),rows=state.rows.slice(0,getVisibleRowCount()).map((row,r)=>state.columns.map((c,ci)=>{const raw=row[c.id]??'';if(raw==='')return '';const shown=displayCellValue(r,ci,raw);return shown===''||shown==='#ОШИБКА'?'':String(shown);}));if(!headers.length||!rows.length){toast('Нет данных для экспорта PDF.');return;}hideKeyboard();toast('Подготовка PDF…');AndroidFiles.exportPdf(JSON.stringify({headers,rows,total:totalVolumeText(),pageSize:'A4',orientation:'landscape'}));}catch(e){toast('Не удалось запустить экспорт PDF: '+(e&&e.message?e.message:String(e)));}}\n"""
+          h=h[:a]+pdf_js+h[b:]
+          h=h.replace('function exportExcel(){try{commitPendingEdit();if(!save())return;','function exportExcel(){try{commitPendingEdit();save();',1)
+          a=h.index("const toolbar=$('topbar'),header=$('appHeader'),pinButton=$('pinToolbar');")
+          b=h.index('\n\n// Intercept interaction inside an existing multi-cell selection',a)
+          toolbar_js="""const toolbar=$('topbar'),header=$('appHeader'),pinButton=$('pinToolbar');header.appendChild(pinButton);let toolbarPinned=false,toolbarHideTimer=null;try{toolbarPinned=localStorage.getItem('poperechnik.toolbar.pinned.v1')==='1';}catch(_){}function cancelToolbarHide(){if(toolbarHideTimer){clearTimeout(toolbarHideTimer);toolbarHideTimer=null;}}function scheduleToolbarHide(){cancelToolbarHide();if(!toolbarPinned&&toolbar.classList.contains('open'))toolbarHideTimer=setTimeout(()=>toggleToolbar(false),4500);}function applyToolbarPin(){toolbar.classList.toggle('pinned',toolbarPinned);pinButton.setAttribute('aria-pressed',String(toolbarPinned));pinButton.setAttribute('aria-label',toolbarPinned?'Открепить панель':'Закрепить панель');pinButton.title=toolbarPinned?'Открепить панель':'Закрепить панель';if(toolbarPinned){toggleToolbar(true);}else if(toolbar.classList.contains('open'))scheduleToolbarHide();}function toggleToolbar(force){if(toolbarPinned&&force!==true){toolbar.classList.add('open');header.setAttribute('aria-expanded','true');return;}const open=typeof force==='boolean'?force:!toolbar.classList.contains('open');toolbar.classList.toggle('open',open);header.setAttribute('aria-expanded',String(open));if(open)scheduleToolbarHide();else cancelToolbarHide();}pinButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toolbarPinned=!toolbarPinned;try{localStorage.setItem('poperechnik.toolbar.pinned.v1',toolbarPinned?'1':'0');}catch(_){}applyToolbarPin();});pinButton.addEventListener('pointerdown',e=>e.stopPropagation());header.addEventListener('click',e=>{if(e.target.closest('#pinToolbar'))return;toggleToolbar();});toolbar.addEventListener('pointerdown',()=>{cancelToolbarHide();});toolbar.addEventListener('pointerup',scheduleToolbarHide);toolbar.addEventListener('click',scheduleToolbarHide);document.addEventListener('pointerdown',e=>{if(!toolbarPinned&&toolbar.classList.contains('open')&&!toolbar.contains(e.target)&&!header.contains(e.target))toggleToolbar(false);});applyToolbarPin();"""
+          h=h[:a]+toolbar_js+h[b:]
+          h=h.replace("VERSION='2.8.4'","VERSION='2.8.5'",1)
+          css="""/* 2.8.5: toolbar is genuinely collapsible; its pin stays accessible in the header. */
+          #topbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;display:grid!important;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 32px 32px!important;gap:4px!important;max-height:0!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden!important;opacity:0;pointer-events:none;transition:max-height .2s ease,padding .2s ease,opacity .15s ease!important;box-shadow:none!important;border:0!important;}
+          #topbar.open{max-height:70px!important;height:auto!important;min-height:44px!important;padding:5px 6px!important;opacity:1;pointer-events:auto;border-bottom:1px solid var(--line)!important;box-shadow:0 5px 12px #10253622!important;}
+          #topbar>.pin-tool{display:none!important;}
+          #appHeader{position:relative!important;}
+          #appHeader>#pinToolbar{position:absolute!important;right:9px!important;top:9px!important;z-index:60!important;display:flex!important;width:40px!important;min-width:40px!important;height:40px!important;border-radius:8px!important;background:#e8eef2!important;color:#17384b!important;border:1px solid #aabac4!important;align-items:center!important;justify-content:center!important;}
+          #appHeader>#pinToolbar[aria-pressed="true"]{background:#176f67!important;color:#fff!important;border-color:#176f67!important;}
+          #appHeader img{max-width:calc(100% - 48px)!important;}
+          .pdf-editor-controls,#pdfPreviewScroll,#pdfPreviewPage,.pdf-overflow-warning,.pdf-column-controls{display:none!important;}
+          .profile-preview-head{position:relative!important;flex:0 0 auto!important;}
+          .profile-preview-close{width:44px!important;height:44px!important;min-width:44px!important;border:0!important;border-radius:9px!important;background:#d62929!important;color:#fff!important;font-size:31px!important;font-weight:700!important;line-height:1!important;box-shadow:0 1px 3px #0005!important;}
+          .profile-preview-body{overflow:auto!important;touch-action:pan-x pan-y!important;align-items:flex-start!important;}
+          .profile-preview-sheet{width:100%;max-width:none!important;overflow:visible!important;touch-action:pan-x pan-y!important;}
+          .profile-preview-sheet svg{width:100%!important;max-width:none!important;}
+          .profile-preview-controls{display:none!important;}
+          #toast{display:block!important;}
+          """
+          assert '</style>' in h
+          h=h.replace('</style>',css+'\n</style>',1)
+          hp.write_text(h)
+          jp=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+          j=jp.read_text()
+          j=j.replace('i.putExtra(Intent.EXTRA_TITLE,"Ведомость_поперечников.xlsx"); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); startActivityForResult(i,CREATE_XLSX); runJs("if(window.onExcelExportStarted)window.onExcelExportStarted();");','i.putExtra(Intent.EXTRA_TITLE,"Ведомость_поперечников.xlsx"); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); runJs("if(window.onExcelExportStarted)window.onExcelExportStarted();"); startActivityForResult(i,CREATE_XLSX);',1)
+          j=j.replace('i.setType("application/pdf"); i.putExtra(Intent.EXTRA_TITLE,"Ведомость_подсчёта_объёмов_земляных_работ.pdf"); startActivityForResult(i,CREATE_PDF);','i.setType("application/pdf"); i.putExtra(Intent.EXTRA_TITLE,"Ведомость_подсчёта_объёмов_земляных_работ.pdf"); runJs("if(window.onPdfExportStarted)window.onPdfExportStarted();"); startActivityForResult(i,CREATE_PDF);',1)
+          j=j.replace('getContentResolver().openOutputStream(uri,"wt")','getContentResolver().openOutputStream(uri)')
+          jp.write_text(j)
+          gp=root/'app/build.gradle'; g=gp.read_text().replace('versionCode 258','versionCode 259').replace('versionName "2.8.4"','versionName "2.8.5"'); gp.write_text(g)
+          sp=root/'app/src/main/assets/www/sw.js'; sp.write_text(sp.read_text().replace('poperechnik-v40','poperechnik-v41'))
+          PY
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Verify source and JavaScript
         run: |
           set -euo pipefail
           python3 - "$PROJECT_DIR" "$RUNNER_TEMP/check.js" <<'PY'
           import pathlib,sys
-          p=pathlib.Path(sys.argv[1])
-          h=(p/'app/src/main/assets/www/index.html').read_text()
-          g=(p/'app/build.gradle').read_text()
-          j=(p/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
-          sw=(p/'app/src/main/assets/www/sw.js').read_text()
-          checks=[
-            ("VERSION='2.8.5'",h),('versionCode 259',g),('versionName "2.8.5"',g),
-            ('toolbarHideTimer',h),('profilePinchStart',h),('#toast{display:block!important}',h),
-            ('openOutputStream(uri)',j),('poperechnik-v41',sw)
-          ]
+          p=pathlib.Path(sys.argv[1]); h=(p/'app/src/main/assets/www/index.html').read_text(); g=(p/'app/build.gradle').read_text(); j=(p/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text(); sw=(p/'app/src/main/assets/www/sw.js').read_text()
+          checks=[("VERSION='2.8.5'",h),('versionCode 259',g),('versionName "2.8.5"',g),('toolbarHideTimer',h),('profilePinchStart',h),('#toast{display:block!important}',h),('openOutputStream(uri)',j),('poperechnik-v41',sw)]
           for marker,source in checks: assert marker in source,'Missing '+marker
-          assert 'Предпросмотр PDF' not in h, 'PDF preview is still present'
-          assert 'pdfHeadSize' not in h and 'pdfWidth' not in h, 'PDF editor sliders are still present'
-          assert 'id="profileZoomIn"' not in h and 'id="profileZoomOut"' not in h and 'id="profileZoomReset"' not in h, 'Profile zoom buttons remain'
-          assert "AndroidFiles.exportPdf(JSON.stringify({headers,rows,total:totalVolumeText(),pageSize:'A4',orientation:'landscape'}))" in h, 'Direct PDF Save As is missing'
-          assert 'function exportExcel(){try{commitPendingEdit();save();' in h, 'Excel export still blocked by local save'
+          assert 'Предпросмотр PDF' not in h and 'pdfHeadSize' not in h and 'pdfWidth' not in h
+          assert 'id="profileZoomIn"' not in h and 'id="profileZoomOut"' not in h and 'id="profileZoomReset"' not in h
+          assert 'AndroidFiles.exportPdf(JSON.stringify({headers,rows,total:totalVolumeText(),pageSize:\'A4\',orientation:\'landscape\'}))' in h
+          assert 'function exportExcel(){try{commitPendingEdit();save();' in h
           pathlib.Path(sys.argv[2]).write_text(h.split('<script>',1)[1].split('</script>',1)[0])
           PY
           node --check "$RUNNER_TEMP/check.js"
@@ -88,9 +131,11 @@ jobs:
           cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
           Поперечник 2.8.5 — отчёт тестовой сборки
           Основа: полный Android-проект версии 2.8.4; рабочая ветка consolidated-2.6.0.
-          Изменения: удалён экран предпросмотра и редактор PDF; PDF сразу формируется в альбомном A4 и открывает системный диалог сохранения. В окне поперечника удалены кнопки масштаба и процентный индикатор; масштабирование оставлено жестом двумя пальцами. Кнопка закрепления панели доступна в шапке; незакреплённая панель автоматически скрывается. Исправлена видимость сообщений об ошибках и убрана блокировка экспорта из-за сбоя внутреннего сохранения.
-          Excel: исправлен путь записи через системный ContentResolver и добавлены видимые уведомления о начале/результате. Требуется обязательная проверка сохранения и открытия XLSX на физическом телефоне.
-          Проверены: применение патча к проекту 2.8.4, проверки исходников, JavaScript syntax, Gradle clean assembleDebug, applicationId/versionCode/versionName и подпись APK.
+          PDF: удалён экран предпросмотра и редактор; экспорт сразу открывает системный диалог сохранения, лист A4 альбомный.
+          Поперечник: удалены кнопки +/−/сброс и проценты; масштабирование только жестом двумя пальцами.
+          Панель команд: кнопка закрепления находится в шапке; незакреплённая панель скрывается через 4,5 секунды бездействия.
+          Экспорт: сообщения об ошибках снова видны; запись через системный ContentResolver использует стандартный режим потока. Экспорт Excel не блокируется ошибкой внутреннего сохранения.
+          Проверены: patch logic, JavaScript syntax, Gradle clean assembleDebug, applicationId/versionCode/versionName и подпись APK.
           Не выполнено: проверка системных диалогов и фактического открытия PDF/XLSX на физическом телефоне.
           Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
           EOF
