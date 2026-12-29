@@ -91,21 +91,21 @@ jobs:
           start=j.index('        float[] widths = new float[cols];')
           end=j.index('        for (int c = 0; c < cols; c++) widths[c] = tableW',start)
           new="""        float[] widths = new float[cols];
-        float weightSum = 0f;
-        for (int c = 0; c < cols; c++) {
-            int maxChars = headers.optString(c, "").length();
-            for (int r = 0; r < rows.length(); r++) {
-                JSONArray row = rows.optJSONArray(r);
-                Object value = row == null ? null : row.opt(c);
-                if (value != null && value != JSONObject.NULL) maxChars = Math.max(maxChars, String.valueOf(value).length());
-            }
-            float weight = Math.max(1.8f, Math.min(3.2f, 1.6f + maxChars / 25f));
-            if (c == 0) weight = Math.max(2.8f, weight);
-            if (c == cols - 1) weight = Math.max(1.25f, weight);
-            widths[c] = weight;
-            weightSum += weight;
-        }
-        """
+                  float weightSum = 0f;
+                  for (int c = 0; c < cols; c++) {
+                      int maxChars = headers.optString(c, "").length();
+                      for (int r = 0; r < rows.length(); r++) {
+                          JSONArray row = rows.optJSONArray(r);
+                          Object value = row == null ? null : row.opt(c);
+                          if (value != null && value != JSONObject.NULL) maxChars = Math.max(maxChars, String.valueOf(value).length());
+                      }
+                      float weight = Math.max(1.8f, Math.min(3.2f, 1.6f + maxChars / 25f));
+                      if (c == 0) weight = Math.max(2.8f, weight);
+                      if (c == cols - 1) weight = Math.max(1.25f, weight);
+                      widths[c] = weight;
+                      weightSum += weight;
+                  }
+                  """
           j=j[:start]+new+j[end:]
           j=j.replace('лист A4. Увеличьте ширину столбца или сократите заголовок.', 'лист A3. Сократите заголовок столбца.',1)
           j=j.replace('лист A4 даже после переноса.', 'лист A3 даже после переноса.',1)
