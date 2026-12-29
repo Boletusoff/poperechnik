@@ -130,6 +130,6 @@ java.write_text(j,encoding='utf-8')
 p=root/'app/build.gradle';g=p.read_text(encoding='utf-8')
 assert 'versionCode 251' in g and 'versionName "2.7.8"' in g
 g=g.replace('versionCode 251','versionCode 252',1).replace('versionName "2.7.8"','versionName "2.7.9"',1);p.write_text(g,encoding='utf-8')
-sw=root/'app/src/main/assets/www/sw.js';w=sw.read_text(encoding='utf-8');m=re.search(r'poperechnik-v\\d+',w);assert m
+sw=root/'app/src/main/assets/www/sw.js';w=sw.read_text(encoding='utf-8');m=re.search(r'poperechnik-v\d+',w);assert m
 sw.write_text(w[:m.start()]+'poperechnik-v35'+w[m.end():],encoding='utf-8')
 print('Applied 2.7.9 changes')
