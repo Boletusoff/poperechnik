@@ -72,6 +72,8 @@ jobs:
           ]
           for marker,source in checks:
             if marker not in source: raise SystemExit("Missing verification marker: "+marker)
+          for marker,source in [('id="importExcel"',html),("onXlsxImported",html),("importXlsx()",java),("OPEN_XLSX",java)]:
+            if marker in source: print("IMPORT_MARKER_REMAINS:",marker)
           if 'id="importExcel"' in html or "onXlsxImported" in html or "importXlsx()" in java or "OPEN_XLSX" in java:
             raise SystemExit("Excel import feature remains")
           if "HISTORY_KEY" in html or "openCalcHistory" in html or "decimal-history" in html or ">ИСТ<" in html:
