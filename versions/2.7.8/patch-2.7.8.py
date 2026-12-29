@@ -97,6 +97,8 @@ script_close='</script>'
 if s.count(script_close)!=1: raise SystemExit('Expected one application script block')
 s=s.replace(script_close,layout_js+'\n'+script_close,1)
 html.write_text(s,encoding='utf-8')
+java=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+j=java.read_text(encoding='utf-8')
 j=j.replace('private String pendingExport = "";','private byte[] pendingExportBytes;')
 bridge_start=j.find('        @JavascriptInterface public void exportXlsx(String json)')
 bridge_end=j.find('        }); }',bridge_start)
