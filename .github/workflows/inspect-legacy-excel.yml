@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: consolidated-2.6.0
-      - name: Inspect older project archives
+      - name: Inspect older project archives (second push trigger)
         run: |
           python3 - <<'PY'
           from pathlib import Path
