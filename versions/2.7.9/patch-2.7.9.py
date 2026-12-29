@@ -97,10 +97,10 @@ insert='''
         Paint subtitle=new Paint(Paint.ANTI_ALIAS_FLAG);subtitle.setColor(Color.rgb(90,108,119));subtitle.setTextSize(8);
         Paint hp=new Paint(Paint.ANTI_ALIAS_FLAG);hp.setColor(Color.WHITE);hp.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));hp.setTextSize(Math.max(5.2f,Math.min(8f,10f-cols*.18f)));
         Paint cp=new Paint(Paint.ANTI_ALIAS_FLAG);cp.setColor(Color.rgb(30,48,59));cp.setTextSize(Math.max(5f,Math.min(7.5f,9f-cols*.17f)));
-        Paint grid=new Paint(Paint.ANTI_ALIAS_FLAG);grid.setColor(Color.rgb(190,203,211));grid.setStrokeWidth(.55f);
+        Paint grid=new Paint(Paint.ANTI_ALIAS_FLAG);grid.setColor(Color.rgb(190,203,211));grid.setStrokeWidth(.55f);grid.setStyle(Paint.Style.STROKE);
         Paint hb=new Paint(Paint.ANTI_ALIAS_FLAG);hb.setColor(Color.rgb(32,67,88));
         Paint alt=new Paint(Paint.ANTI_ALIAS_FLAG);alt.setColor(Color.rgb(244,248,250));
-        Paint totalBg=new Paint(Paint.ANTI_ALIAS_FLAG);totalBg.setColor(Color.rgb(226,237,242));
+        Paint totalBg=new Paint(Paint.ANTI_ALIAS_FLAG);totalBg.setColor(Color.rgb(32,67,88));
         ArrayList<String[]> values=new ArrayList<>();
         for(int r=0;r<rows.length();r++){JSONArray row=rows.optJSONArray(r);String[] line=new String[cols];for(int c=0;c<cols;c++){Object v=row==null?null:row.opt(c);line[c]=v==null||v==JSONObject.NULL?"":String.valueOf(v);}values.add(line);}
         double sum=0;for(String[] row:values)if(cols>0)try{sum+=Double.parseDouble(row[cols-1].replace(',','.'));}catch(Exception ignored){}
