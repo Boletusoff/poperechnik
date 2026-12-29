@@ -44,7 +44,7 @@ jobs:
           for marker,source in checks: assert marker in source,"Missing "+marker
           assert "toolbarHideTimer" not in h and "4500" not in h
           assert "document.addEventListener('pointerdown'" in h
-          assert "function writeXlsx" in j and "ИТОГО" not in j[j.index("private void writeXlsx"):j.index("private static int edgeMask")]
+          assert "private void writeXlsx" in j and "ИТОГО" not in j[j.index("private void writeXlsx"):j.index("private static int edgeMask")]
           assert "mergeCells count" in j and "summaryRow" in j
           Path(sys.argv[2]).write_text(h.split("<script>",1)[1].split("</script>",1)[0])
           PY
