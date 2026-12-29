@@ -1,4 +1,5 @@
-name: Build Poperechnik 2.8.6\n# Rebuild from clean 2.8.4 source, without the 2.8.5 toolbar redesign.
+name: Build Poperechnik 2.8.6
+# Rebuild from clean 2.8.4 source, without the 2.8.5 toolbar redesign.
 on:
   push:
     branches: [consolidated-2.6.0]
