@@ -1,5 +1,5 @@
 name: Build Poperechnik 2.7.8 test APK
-# Re-run after the native XLSX pre-validation update
+# Re-run after moving the native XLSX import validation below bridge removal
 
 on:
   push:
