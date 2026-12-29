@@ -33,7 +33,7 @@ newblock='<div class="context-grid">'+'\n'.join(by[k] for k in ['copy','cut','pa
 s=s[:start]+newblock+s[end:]
 s=s.replace('M3 20 8 5h8l5 15Z','M3 20 8 7h8l5 13Z')
 css='''\n/* 2.7.9: consistent sizing on both keyboard screens and menu icon balance. */
-#keyboard .kb-page-two{grid-template-rows:repeat(4,minmax(0,1fr));align-content:stretch;min-height:0;height:100%;}
+#keyboard .kb-page-one{height:100%!important;align-self:stretch!important;}\n#keyboard .kb-side{height:100%!important;align-self:stretch!important;}\n#keyboard .kb-page-two{grid-template-rows:repeat(4,minmax(0,1fr));align-content:stretch;min-height:0;height:100%;}
 #keyboard .kb-page-two button{height:100%;min-height:0;max-height:100%;align-self:stretch;}
 #contextMenu [data-action="interpolate"] .menu-icon{font-size:23px!important;transform:scale(1.08);}
 '''
