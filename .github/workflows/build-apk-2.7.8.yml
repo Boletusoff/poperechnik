@@ -59,8 +59,8 @@ jobs:
           sw=(root/"app/src/main/assets/www/sw.js").read_text(encoding="utf-8")
           java=(root/"app/src/main/java/ru/poperechnik/app/MainActivity.java").read_text(encoding="utf-8")
           checks=[
-            ("VERSION='2.7.8'",html),("versionCode 250",gradle),('versionName "2.7.8"',gradle),
-            ('applicationId "ru.poperechnik.test228"',gradle),("poperechnik.sheet.v3",html),("poperechnik-v33",sw),
+            ("VERSION='2.7.8'",html),("versionCode 251",gradle),('versionName "2.7.8"',gradle),
+            ('applicationId "ru.poperechnik.test228"',gradle),("poperechnik.sheet.v3",html),("poperechnik-v34",sw),
             ("function getVisibleRowCount()",html),("lastDataRow+2",html),
             ("function refreshComputedCells()",html),("refreshComputedCells();updateProfile()",html),
             ("$('saveNow').onclick=()=>{if(save())",html),("$('exportExcel').onclick=exportExcel",html),
