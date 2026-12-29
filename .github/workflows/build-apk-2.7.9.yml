@@ -1,0 +1,203 @@
+name: Build Poperechnik 2.7.9 test APK
+
+on:
+  push:
+    branches:
+      - consolidated-2.6.0
+    paths:
+      - "versions/2.7.9/patch-2.7.9.py"
+      - ".github/workflows/build-apk-2.7.9.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+
+      - name: Extract complete 2.7.8 project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.7.8/Poperechnik_Android_project_v2.7.8_TEST.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik-2.7.9/source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik-2.7.9/source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik-2.7.9/source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          test -s "$PROJECT_DIR/app/build.gradle"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply 2.7.9 patch
+        run: python3 versions/2.7.9/patch-2.7.9.py "$PROJECT_DIR"
+
+      - name: Verify source changes and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" "$RUNNER_TEMP/poperechnik-2.7.9-inline.js" <<'PY'
+          import pathlib,sys,re
+          root=pathlib.Path(sys.argv[1])
+          html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
+          sw=(root/"app/src/main/assets/www/sw.js").read_text(encoding="utf-8")
+          java=(root/"app/src/main/java/ru/poperechnik/app/MainActivity.java").read_text(encoding="utf-8")
+          checks=[
+            ("VERSION='2.7.9'",html),("versionCode 252",gradle),('versionName "2.7.9"',gradle),
+            ("lastDataRow+1",html),("setKeyboardPage(keyboardPage===1?2:1)",html),
+            ('id="exportExcel">Экспорт в Excel</button>',html),('id="exportPdf"',html),
+            ("function exportPdf()",html),("window.onPdfExported",html),
+            ("repeat(4,minmax(0,1fr))",html),("M3 20 8 7h8l5 13Z",html),
+            ("CREATE_PDF",java),("@JavascriptInterface public void exportPdf",java),
+            ("private void writePdf",java),("PdfDocument",java),("application/pdf",java),
+            ("poperechnik-v35",sw)
+          ]
+          for marker,source in checks:
+            if marker not in source: raise SystemExit("Missing marker: "+marker)
+          helper=html.split("function getVisibleRowCount()",1)[1].split("function render()",1)[0]
+          if "lastDataRow+2" in helper: raise SystemExit("Trailing empty row is still forced")
+          menu=html.split('id="contextMenu"',1)[1].split('id="rowContextMenu"',1)[0]
+          order=re.findall(r'data-action="([^"]+)"',menu)
+          if order!=["copy","cut","paste","clear","interpolate","profile"]: raise SystemExit("Context menu order is wrong: "+str(order))
+          script=html.split("<script>",1)[1].split("</script>",1)[0]
+          pathlib.Path(sys.argv[2]).write_text(script,encoding="utf-8")
+          PY
+          node --check "$RUNNER_TEMP/poperechnik-2.7.9-inline.js"
+          node --check "$PROJECT_DIR/app.js"
+          node --check "$PROJECT_DIR/check.js"
+
+      - name: Test visible-row count
+        shell: bash
+        run: |
+          node - "$PROJECT_DIR/app/src/main/assets/www/index.html" <<'JS'
+          const fs=require('fs');
+          const html=fs.readFileSync(process.argv[2],'utf8');
+          const start=html.indexOf('function getVisibleRowCount()');
+          const end=html.indexOf('\nfunction render()',start);
+          if(start<0||end<0) throw new Error('row helper missing');
+          const fn=html.slice(start,end).trim();
+          const test=new Function('state',fn+';return getVisibleRowCount();');
+          const columns=[{id:'value',computed:false}];
+          const state={columns,rows:Array.from({length:16},()=>({})),manualVisibleRows:0};
+          if(test(state)!==1) throw new Error('empty table should show one editable row');
+          state.rows[0].value='1';
+          if(test(state)!==1) throw new Error('one filled row must not create an extra empty row');
+          state.rows[1].value='2';
+          if(test(state)!==2) throw new Error('two filled rows should show two rows');
+          state.manualVisibleRows=5;
+          if(test(state)!==5) throw new Error('manually added rows must remain visible');
+          console.log('Visible-row tests passed.');
+          JS
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+
+      - name: Create stable debug signing key if cache is empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -s "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK signature and embedded changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          KEY="$HOME/.android/debug.keystore"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore "$KEY" -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+          python3 - "$APK" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+            names=z.namelist()
+            html=[n for n in names if n.endswith("assets/www/index.html")]
+            dex=[n for n in names if n.startswith("classes") and n.endswith(".dex")]
+            assert html and dex, "APK assets or DEX missing"
+            s=z.read(html[0]).decode("utf-8")
+            assert "VERSION='2.7.9'" in s
+            assert "lastDataRow+1" in s and "lastDataRow+2" not in s
+            assert "setKeyboardPage(keyboardPage===1?2:1)" in s
+            assert 'id="exportPdf"' in s and 'Экспорт в Excel' in s
+          PY
+
+      - name: Save 2.7.9 APK, project and report
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="$GITHUB_WORKSPACE/versions/2.7.9"
+          mkdir -p "$VERSION_DIR"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$VERSION_DIR/Poperechnik_2.7.9_TEST.apk"
+          (cd "$PROJECT_DIR" && zip -qr "$VERSION_DIR/Poperechnik_Android_project_v2.7.9_TEST.zip" .)
+          unzip -t "$VERSION_DIR/Poperechnik_Android_project_v2.7.9_TEST.zip"
+          cat > "$VERSION_DIR/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.7.9 — отчёт сборки
+          Основа: полный проект 2.7.8; рабочая ветка consolidated-2.6.0.
+          Строки: убрана автоматически добавлявшаяся пустая строка после последней заполненной строки; одна начальная строка остаётся для ввода, вручную добавленные строки сохраняются.
+          Клавиатура: любой горизонтальный свайп переключает цифровой экран и экран функций; высота строк второго экрана выравнивается по доступной высоте.
+          Экспорт: подпись команды изменена на «Экспорт в Excel»; добавлена команда «Экспорт в PDF». PDF формируется нативным PdfDocument в альбомной ориентации, с заголовком, сеткой, чередованием фона строк, переносом текста, повторной шапкой и постраничной разбивкой. Диалог сохранения Android сообщает об успешном сохранении или ошибке.
+          Меню: порядок — Копировать, Вырезать, Вставить, Очистить, Интерполяция, Поперечник.
+          Значки: трапеция немного сплющена; значок интерполяции увеличен.
+          Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
+          Проверены патч, JavaScript syntax, тест видимых строк, Gradle assembleDebug, подпись APK и наличие исправлений в APK. Реальное тестирование на телефоне и открытие экспортированных файлов пользователем ещё требуется.
+          EOF
+          cat > "$VERSION_DIR/README.txt" <<'EOF'
+          Поперечник 2.7.9 — тестовая сборка.
+          APK, полный Android-проект и отчёт находятся в этой папке.
+          Рабочая ветка: consolidated-2.6.0. Ветка main не изменялась.
+          В версии добавлен PDF-экспорт и исправлены строки, клавиатура и контекстное меню.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR/Poperechnik_2.7.9_TEST.apk" "$VERSION_DIR/Poperechnik_Android_project_v2.7.9_TEST.zip" "$VERSION_DIR/BUILD_REPORT_RU.txt" "$VERSION_DIR/README.txt"
+          git commit -m "Build Poperechnik 2.7.9 test APK"
+          git push origin HEAD:consolidated-2.6.0
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.7.9-test-build
+          path: |
+            versions/2.7.9/Poperechnik_2.7.9_TEST.apk
+            versions/2.7.9/Poperechnik_Android_project_v2.7.9_TEST.zip
+            versions/2.7.9/BUILD_REPORT_RU.txt
+          if-no-files-found: error
+          retention-days: 30
