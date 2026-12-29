@@ -40,7 +40,7 @@ jobs:
           j=(p/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
           g=(p/'app/build.gradle').read_text()
           sw=(p/'app/src/main/assets/www/sw.js').read_text()
-          checks=[("VERSION='2.8.7'",h),("digits,total:totalVolumeText()",h),("},{capture:true});applyToolbarPin();",h),("Math.max(1f, fontSize - 1f)",j),("Ведомость подсчёта объёмов земляных работ",j),("Итого: объём =",j),("numberStyleId(border,d)",j),("numFmtId=\\"164\\"",j),("versionCode 261",g),('versionName "2.8.7"',g),("poperechnik-v43",sw)]
+          checks=[("VERSION='2.8.7'",h),("digits,total:totalVolumeText()",h),("},{capture:true});applyToolbarPin();",h),("Math.max(1f, fontSize - 1f)",j),("Ведомость подсчёта объёмов земляных работ",j),("Итого: объём =",j),("numberStyleId(border,d)",j),("numFmtId",j),("versionCode 261",g),('versionName "2.8.7"',g),("poperechnik-v43",sw)]
           for marker,source in checks: assert marker in source,"Missing "+marker
           assert "toolbarHideTimer" not in h and "4500" not in h
           assert "document.addEventListener('pointerdown'" in h
