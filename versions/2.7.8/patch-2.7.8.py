@@ -100,7 +100,7 @@ s=s.replace(script_close,layout_js+'\n'+script_close,1)
 html.write_text(s,encoding='utf-8')
 java=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
 j=java.read_text(encoding='utf-8')
-j=re.sub(r',?\\s*OPEN_XLSX\\s*=\\s*\\d+','',j)
+j=re.sub(r',?\s*OPEN_XLSX\s*=\s*\d+','',j)
 if 'OPEN_XLSX' in j: raise SystemExit('Excel import request code remains in Java')
 j=j.replace('private String pendingExport = "";','private byte[] pendingExportBytes;')
 bridge_start=j.find('        @JavascriptInterface public void exportXlsx(String json)')
