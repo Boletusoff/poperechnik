@@ -185,11 +185,6 @@ jobs:
           Рабочая ветка: consolidated-2.6.0. Ветка main не изменялась.
           В версии добавлен PDF-экспорт и исправлены строки, клавиатура и контекстное меню.
           EOF
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$VERSION_DIR/Poperechnik_2.7.9_TEST.apk" "$VERSION_DIR/Poperechnik_Android_project_v2.7.9_TEST.zip" "$VERSION_DIR/BUILD_REPORT_RU.txt" "$VERSION_DIR/README.txt"
-          git commit -m "Build Poperechnik 2.7.9 test APK"
-          git push origin HEAD:consolidated-2.6.0
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -201,3 +196,24 @@ jobs:
             versions/2.7.9/BUILD_REPORT_RU.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Commit and push version files
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_DIR="versions/2.7.9"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$VERSION_DIR/Poperechnik_2.7.9_TEST.apk" "$VERSION_DIR/Poperechnik_Android_project_v2.7.9_TEST.zip" "$VERSION_DIR/BUILD_REPORT_RU.txt" "$VERSION_DIR/README.txt"
+          git commit -m "Build Poperechnik 2.7.9 test APK"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin consolidated-2.6.0
+            git rebase origin/consolidated-2.6.0
+            if git push origin HEAD:consolidated-2.6.0; then
+              exit 0
+            fi
+            git rebase --abort || true
+            sleep 3
+          done
+          echo "Could not push version files after five attempts" >&2
+          exit 1
