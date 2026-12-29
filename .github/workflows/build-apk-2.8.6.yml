@@ -87,34 +87,25 @@ jobs:
           """
           j=j[:a]+activity+j[b:]
           j=j.replace('final int pageW = 842, pageH = 595; // A4 landscape\n        final float left = 28f, tableW = pageW - 56f;', 'final int pageW = 1191, pageH = 842; // A3 landscape\n        final float left = 34f, tableW = pageW - 68f;',1)
-          old="""        float[] widths = new float[cols];
-          JSONArray requestedWidths = data.optJSONArray("columnWidths");
-          float weightSum = 0f;
-          for (int c = 0; c < cols; c++) {
-              String h = headers.optString(c, "");
-              double requested = requestedWidths != null && c < requestedWidths.length() ? requestedWidths.optDouble(c, Double.NaN) : Double.NaN;
-              widths[c] = Double.isFinite(requested) ? Math.max(0.5f, Math.min(4f, (float)requested)) : Math.max(1f, Math.min(2.4f, 0.9f + h.length() / 22f));
-              weightSum += widths[c];
-          }
-          """
+          start=j.index('        float[] widths = new float[cols];')
+          end=j.index('        for (int c = 0; c < cols; c++) widths[c] = tableW',start)
           new="""        float[] widths = new float[cols];
-          float weightSum = 0f;
-          for (int c = 0; c < cols; c++) {
-              int maxChars = headers.optString(c, "").length();
-              for (int r = 0; r < rows.length(); r++) {
-                  JSONArray row = rows.optJSONArray(r);
-                  Object value = row == null ? null : row.opt(c);
-                  if (value != null && value != JSONObject.NULL) maxChars = Math.max(maxChars, String.valueOf(value).length());
-              }
-              float weight = Math.max(1.8f, Math.min(3.2f, 1.6f + maxChars / 25f));
-              if (c == 0) weight = Math.max(2.8f, weight);
-              if (c == cols - 1) weight = Math.max(1.25f, weight);
-              widths[c] = weight;
-              weightSum += weight;
-          }
-          """
-          assert old in j, 'PDF width calculation block not found'
-          j=j.replace(old,new,1)
+        float weightSum = 0f;
+        for (int c = 0; c < cols; c++) {
+            int maxChars = headers.optString(c, "").length();
+            for (int r = 0; r < rows.length(); r++) {
+                JSONArray row = rows.optJSONArray(r);
+                Object value = row == null ? null : row.opt(c);
+                if (value != null && value != JSONObject.NULL) maxChars = Math.max(maxChars, String.valueOf(value).length());
+            }
+            float weight = Math.max(1.8f, Math.min(3.2f, 1.6f + maxChars / 25f));
+            if (c == 0) weight = Math.max(2.8f, weight);
+            if (c == cols - 1) weight = Math.max(1.25f, weight);
+            widths[c] = weight;
+            weightSum += weight;
+        }
+        """
+          j=j[:start]+new+j[end:]
           j=j.replace('лист A4. Увеличьте ширину столбца или сократите заголовок.', 'лист A3. Сократите заголовок столбца.',1)
           j=j.replace('лист A4 даже после переноса.', 'лист A3 даже после переноса.',1)
           j=j.replace('if(cols==0||dataCount==0)throw new IOException("Таблица не содержит столбцов или строк для экспорта");','if(cols==0)throw new IOException("Таблица не содержит столбцов для экспорта");',1)
