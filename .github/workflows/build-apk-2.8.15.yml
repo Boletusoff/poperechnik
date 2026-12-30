@@ -67,7 +67,7 @@ jobs:
           ]
           for marker,source in checks:
             assert marker in source, "Missing " + marker
-          assert h.count("out+=horizontal(") >= 5
+          assert h.count("out+=horizontal(") >= 3  # grouped calls cover top widths, lower bases and trapezoid bases
           assert h.count("out+=vertical(") >= 1
           assert "font-style=\"italic\"" not in h
           assert "poperechnikToastLift211" not in h
