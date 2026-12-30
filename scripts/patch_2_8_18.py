@@ -26,9 +26,6 @@ old_svg = ".profile-preview-sheet svg{display:block!important;width:100%!importa
 new_svg = ".profile-preview-sheet svg{display:block!important;width:100%!important;height:100%!important;min-height:100%!important;max-height:none!important;aspect-ratio:297/210!important;background:#fff!important;border:0!important;border-radius:0!important;margin:0!important;shape-rendering:geometricPrecision!important;text-rendering:geometricPrecision!important;}"
 replace_once(old_svg, new_svg, "vector SVG rendering")
 
-old_js = """let profilePreviewZoom=1,profilePinchStart=0,profilePinchZoom=1;function applyProfilePreviewZoom(){const sheet=$('profilePreviewSheet');sheet.style.transform='scale('+profilePreviewZoom+')';sheet.style.transformOrigin='center center';}function openProfilePreview(){updateProfile();$('profilePreviewTitle').textContent='Поперечник';$('profilePreviewSvg').innerHTML=$('profile').innerHTML;$('profilePreviewSvg').setAttribute('viewBox','0 0 1200 848.53');$('profilePreviewArea').textContent='';profilePreviewZoom=1;applyProfilePreviewZoom();$('profilePreview').classList.add('open');hideKeyboard();}function closeProfilePreview(){ $('profilePreview').classList.remove('open');profilePreviewZoom=1;applyProfilePreviewZoom();}"""
-# The actual source has no whitespace after the opening brace in closeProfilePreview.
-old_js = old_js.replace("function closeProfilePreview(){ $('profilePreview')", "function closeProfilePreview(){$('profilePreview')")
 new_js = """let profilePreviewZoom=1,profilePinchStart=0,profilePinchZoom=1,profilePreviewBaseWidth=0;
 function applyProfilePreviewZoom(){const body=$('profilePreview').querySelector('.profile-preview-body'),sheet=$('profilePreviewSheet');if(!profilePreviewBaseWidth){const w=Math.max(160,body.clientWidth-16),h=Math.max(120,body.clientHeight-16);profilePreviewBaseWidth=Math.min(w,h*297/210);}const width=profilePreviewBaseWidth*profilePreviewZoom;sheet.style.width=width+'px';sheet.style.height=(width*210/297)+'px';sheet.style.maxWidth='none';sheet.style.maxHeight='none';}
 function openProfilePreview(){updateProfile();$('profilePreviewTitle').textContent='Поперечник';$('profilePreviewSvg').innerHTML=$('profile').innerHTML;$('profilePreviewSvg').setAttribute('viewBox','0 0 1200 848.53');$('profilePreviewArea').textContent='';profilePreviewZoom=1;profilePreviewBaseWidth=0;$('profilePreview').classList.add('open');hideKeyboard();requestAnimationFrame(()=>{profilePreviewBaseWidth=0;applyProfilePreviewZoom();const body=$('profilePreview').querySelector('.profile-preview-body');body.scrollLeft=0;body.scrollTop=0;});}
@@ -40,7 +37,12 @@ previewSheet.addEventListener('touchstart',e=>{if(e.touches.length===2){profileP
 previewSheet.addEventListener('touchmove',e=>{if(e.touches.length===2&&profilePinchStart>0){e.preventDefault();const oldZoom=profilePreviewZoom,newZoom=Math.max(1,Math.min(4,profilePinchZoom*previewTouchDistance(e.touches)/profilePinchStart));const rect=previewBody.getBoundingClientRect(),cx=(e.touches[0].clientX+e.touches[1].clientX)/2-rect.left-8,cy=(e.touches[0].clientY+e.touches[1].clientY)/2-rect.top-8;const contentX=(previewBody.scrollLeft+cx)/oldZoom,contentY=(previewBody.scrollTop+cy)/oldZoom;profilePreviewZoom=newZoom;applyProfilePreviewZoom();previewBody.scrollLeft=Math.max(0,contentX*newZoom-cx);previewBody.scrollTop=Math.max(0,contentY*newZoom-cy);}},{passive:false});
 previewSheet.addEventListener('touchend',e=>{if(e.touches.length<2)profilePinchStart=0;},{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profilePreview').classList.contains('open'))closeProfilePreview();});"""
-replace_once(old_js, new_js, "native-size pinch zoom and scrolling")
+start_js = s.find("let profilePreviewZoom=1")
+end_js = s.find("$('contextMenu').addEventListener('click'", start_js)
+if start_js < 0 or end_js < 0:
+    raise SystemExit("Preview JavaScript block boundaries not found")
+s = s[:start_js] + new_js + "\\n" + s[end_js:]
+
 
 replace_once("VERSION='2.8.17'", "VERSION='2.8.18'", "app version")
 html.write_text(s, encoding="utf-8")
