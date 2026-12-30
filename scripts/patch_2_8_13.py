@@ -49,20 +49,25 @@ html.write_text(s, encoding="utf-8")
 # artwork then sits over one continuous CSS background color.
 asset = www / "header-poperechnik-silver.png"
 assert asset.is_file(), "Не найден исходный файл шапки"
-im = np.asarray(Image.open(asset).convert("RGB"), dtype=np.float32)
-bg = np.array([210.0, 218.0, 228.0], dtype=np.float32)
-delta = im - bg
-magnitude = np.sqrt(np.sum(delta * delta, axis=2))
-alpha = np.clip((magnitude - 7.0) / 65.0, 0.0, 1.0)
-alpha[304:, :] = 0.0
-saturation = im.max(axis=2) - im.min(axis=2)
-low_gray = (saturation < 38.0) & (im.mean(axis=2) > 100.0)
-alpha[low_gray] = 0.0
-alpha3 = np.maximum(alpha, 0.001)[..., None]
-foreground = (im - bg * (1.0 - alpha[..., None])) / alpha3
-foreground = np.clip(foreground, 0.0, 255.0)
-out = np.dstack([foreground, alpha * 255.0]).astype(np.uint8)
-Image.fromarray(out, "RGBA").save(asset)
+existing = Image.open(asset)
+if existing.mode == "RGBA" and np.any(np.asarray(existing.getchannel("A")) == 0):
+    # The 2.8.12 source already has transparent artwork; preserve it exactly.
+    pass
+else:
+    im = np.asarray(existing.convert("RGB"), dtype=np.float32)
+    bg = np.array([210.0, 218.0, 228.0], dtype=np.float32)
+    delta = im - bg
+    magnitude = np.sqrt(np.sum(delta * delta, axis=2))
+    alpha = np.clip((magnitude - 7.0) / 65.0, 0.0, 1.0)
+    alpha[304:, :] = 0.0
+    saturation = im.max(axis=2) - im.min(axis=2)
+    low_gray = (saturation < 38.0) & (im.mean(axis=2) > 100.0)
+    alpha[low_gray] = 0.0
+    alpha3 = np.maximum(alpha, 0.001)[..., None]
+    foreground = (im - bg * (1.0 - alpha[..., None])) / alpha3
+    foreground = np.clip(foreground, 0.0, 255.0)
+    out = np.dstack([foreground, alpha * 255.0]).astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(asset)
 
 gradle = root / "app/build.gradle"
 g = gradle.read_text(encoding="utf-8")
