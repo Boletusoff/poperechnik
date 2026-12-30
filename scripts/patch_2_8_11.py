@@ -99,8 +99,10 @@ js = r"""
     scheduled=false;
     const h=keyHeight(), el=noticeElement();
     if(!h || !el) return;
+    const marker=String(Math.round(h*100)/100);
+    if(el.dataset.poperechnikToastLift211===marker) return;
     el.style.setProperty("translate","0 calc(-1 * "+h+"px)","important");
-    el.dataset.poperechnikToastLift211="1";
+    el.dataset.poperechnikToastLift211=marker;
   }
   function schedule(){
     if(scheduled) return;
