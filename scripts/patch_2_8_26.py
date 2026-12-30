@@ -35,3 +35,5 @@ assert 'applicationId "boletusoff.poperechnik"' in check_g
 assert "VERSION='2.8.26'" in check_h
 assert new_guard in check_h and old_guard not in check_h
 print("2.8.26: zero-width sides now continue through slope extension calculation.")
+
+# Re-trigger build after prolonged GitHub Actions runner queue; geometry patch unchanged.
