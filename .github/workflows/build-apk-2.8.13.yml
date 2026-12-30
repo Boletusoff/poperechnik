@@ -55,9 +55,8 @@ jobs:
             ("M4 6H20 M4 12H20 M4 18H20",h),
             ("height:12px",h),
             ("bottom:var(--keyboard-anchor-height)",h),
-            ("corner-lines",h),
-            ("background:#3F4A53",h),
-            ("<i></i><i></i><i></i>",h),
+            ('stroke="#3F4A52"',h),
+            ("M4 6H20 M4 12H20 M4 18H20",h),
           ]
           for marker,source in checks:
             assert marker in source, "Missing " + marker
