@@ -31,30 +31,6 @@ header#appHeader img {
 .toast {
   bottom:var(--keyboard-anchor-height)!important;
 }
-/* Three dark, strictly horizontal strokes; preserve the corner cell's actions. */
-.grid th#selectAllCorner {
-  display:table-cell;
-  vertical-align:middle;
-  text-align:center;
-}
-.grid th#selectAllCorner .corner-lines {
-  display:inline-grid;
-  grid-template-rows:repeat(3,2px);
-  gap:4px;
-  width:20px;
-  height:14px;
-  vertical-align:middle;
-}
-.grid th#selectAllCorner .corner-lines i {
-  display:block;
-  width:20px;
-  height:2px;
-  margin:0;
-  padding:0;
-  background:#3F4A53;
-  border:0;
-  border-radius:1px;
-}
 """
 assert "</style>" in s, "Не найден закрывающий тег style"
 s = s.replace("</style>", css + "\n</style>", 1)
