@@ -31,7 +31,7 @@ reset_js = r"""
     if (active && active !== document.body && typeof active.blur === "function") active.blur();
   }
   function isEmptyCell(cell) {
-    var text = (cell.innerText || cell.textContent || "").replace(/\\u00a0/g, " ").trim();
+    var text = (cell.innerText || cell.textContent || "").replace(/\u00a0/g, " ").trim();
     var controls = Array.prototype.slice.call(cell.querySelectorAll("input,textarea,select,[contenteditable='true']"));
     var controlsEmpty = controls.every(function (el) {
       return !String(el.value || el.textContent || "").trim();
@@ -50,7 +50,7 @@ reset_js = r"""
 """
 assert "poperechnik-2814-empty-cell-reset" not in s
 assert "</body>" in s, "Не найден закрывающий тег body"
-s = s.replace("</body>", reset_js + "\\n</body>", 1)
+s = s.replace("</body>", reset_js + "\n</body>", 1)
 
 html.write_text(s,encoding="utf-8")
 gradle=root/"app/build.gradle"
