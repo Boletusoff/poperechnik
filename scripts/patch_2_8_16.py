@@ -8,7 +8,8 @@ assert "VERSION='2.8.15'" in s
 assert 'width:100vw!important;' in s
 assert 'margin-left:calc(50% - 50vw)!important;' in s
 css=r"""
-/* 2.8.16: keep the app viewport inside the actual WebView width.
+/* poperechnik-2816-viewport-width
+   2.8.16: keep the app viewport inside the actual WebView width.
    Avoid 100vw plus negative margins, which can extend beyond the usable
    width when Android applies system-bar insets. */
 html, body {
