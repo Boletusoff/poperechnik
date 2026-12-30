@@ -1,0 +1,7 @@
+Поперечник 2.8.25 — отчёт тестовой сборки
+Основа: точная копия полного Android-проекта версии 2.8.22.
+Изменения относительно 2.8.22: только versionCode 279, versionName 2.8.25 и внутренняя метка версии интерфейса 2.8.25.
+Функции резервного копирования/восстановления из 2.8.23 не включены. Панель интерфейса и Android-мост возвращены к состоянию 2.8.22.
+Сохранены applicationId boletusoff.poperechnik, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
+Автоматические проверки: базовые маркеры HTML/Android, отсутствие кода резервного копирования, JavaScript syntax, Gradle clean assembleDebug, APK package/version/signature, ZIP integrity.
+Требуется проверка на физическом телефоне после установки поверх 2.8.23.
