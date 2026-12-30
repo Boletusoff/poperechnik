@@ -19,12 +19,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: consolidated-2.6.0
-      - name: Restore exact 2.8.17 project and apply corrected preview zoom/pan patch
+      - name: Restore exact 2.8.19 project and apply Pointer Events preview gesture patch
         run: |
           set -euo pipefail
-          unzip -t versions/2.8.17/Poperechnik_Android_project_v2.8.17_TEST.zip
+          unzip -t versions/2.8.19/Poperechnik_Android_project_v2.8.19_TEST.zip
           mkdir -p "$RUNNER_TEMP/poperechnik"
-          unzip -q versions/2.8.17/Poperechnik_Android_project_v2.8.17_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.19/Poperechnik_Android_project_v2.8.19_TEST.zip -d "$RUNNER_TEMP/poperechnik"
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
           python3 scripts/patch_2_8_20.py "$PROJECT_DIR"
@@ -104,7 +104,7 @@ jobs:
           EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
           ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
           test "$EXPECTED" = "$ACTUAL"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='273' versionName='2.8.20'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='274' versionName='2.8.20'"
       - name: Package version files
         run: |
           set -euo pipefail
@@ -114,15 +114,15 @@ jobs:
           unzip -t "$D/Poperechnik_Android_project_v2.8.20_TEST.zip"
           cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
           Поперечник 2.8.20 — отчёт тестовой сборки
-          Основа: полный проект 2.8.17; рабочая ветка consolidated-2.6.0; main не изменялась.
+          Основа: полный проект 2.8.19; рабочая ветка consolidated-2.6.0; main не изменялась.
           Предпросмотр: лист A4 центрируется при первоначальном открытии; масштабирование двумя пальцами и перемещение одним пальцем реализованы через Pointer Events с захватом указателей; SVG остаётся векторным. Требуется проверка на физическом телефоне.
-          Android и обработка системных отступов сохранены без изменений относительно 2.8.17.
-          Чертёж, таблица, расчёты, клавиатура приложения, настройки и контекстное меню основаны на 2.8.17 без изменений.
+          Android и обработка системных отступов сохранены без изменений относительно 2.8.19.
+          Чертёж, таблица, расчёты, клавиатура приложения, настройки и контекстное меню основаны на 2.8.19 без изменений.
           Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
           Проверки: патч, синтаксис JavaScript, Gradle clean assembleDebug, идентификатор приложения, версия и подпись APK, структура ZIP проекта. Требуется проверка центрирования, двухпальцевого масштабирования и перемещения листа на телефоне.
           Требуется проверка на физическом телефоне: края экрана и положение клавиатуры относительно системной навигационной панели.
           EOF
-          printf 'Поперечник 2.8.20 — тестовая сборка. APK, полный Android-проект и отчёт находятся в этой папке. Основа — 2.8.17; рабочая ветка consolidated-2.6.0; main не изменялась.\n' > "$D/README.txt"
+          printf 'Поперечник 2.8.20 — тестовая сборка. APK, полный Android-проект и отчёт находятся в этой папке. Основа — 2.8.19; рабочая ветка consolidated-2.6.0; main не изменялась.\n' > "$D/README.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.8.20-test-build
