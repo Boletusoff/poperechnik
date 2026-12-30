@@ -105,7 +105,6 @@ jobs:
           Требуется проверка на физическом телефоне после установки поверх 2.8.23.
           EOF
           printf '%s\n' 'Поперечник 2.8.24 — тестовая сборка на основе проверенной версии 2.8.22, без функций резервного копирования.' > "$D/README.txt"
-' > "$D/README.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.8.24-restored-baseline
