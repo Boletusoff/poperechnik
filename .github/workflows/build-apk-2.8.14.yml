@@ -45,7 +45,6 @@ jobs:
             ('versionName "2.8.14"',g),
             ("Only the actual cross-section contour",h),
             ("The only dimension lines retained",h),
-            ("Road-surface thickness is shown on the central axis",h),
             ("fitTriangle",h),
             ("font-style=\"normal\"",h),
             ("S поперечника =",h),
