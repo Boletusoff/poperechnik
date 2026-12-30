@@ -41,7 +41,7 @@ start_js = s.find("let profilePreviewZoom=1")
 end_js = s.find("$('contextMenu').addEventListener('click'", start_js)
 if start_js < 0 or end_js < 0:
     raise SystemExit("Preview JavaScript block boundaries not found")
-s = s[:start_js] + new_js + "\\n" + s[end_js:]
+s = s[:start_js] + new_js + chr(10) + s[end_js:]
 
 
 replace_once("VERSION='2.8.17'", "VERSION='2.8.18'", "app version")
