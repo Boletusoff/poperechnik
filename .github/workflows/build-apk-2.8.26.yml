@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: poperechnik-2.8.26-build
+  group: poperechnik-2.8.26-manual-build
   cancel-in-progress: false
 jobs:
   build:
