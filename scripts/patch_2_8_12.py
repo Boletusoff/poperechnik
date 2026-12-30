@@ -24,7 +24,7 @@ assert n == 1, "Не найден старый скрипт позиционир
 
 css = r"""
 /* 2.8.12: the full header has one real background; artwork is transparent. */
-:root { --keyboard-anchor-height: max(250px, min(42vh, 330px)); }
+:root { --keyboard-anchor-height: max(290px, min(48vh, 430px)); }
 header#appHeader {
   background:#e5e9ef!important;
   background-color:#e5e9ef!important;
