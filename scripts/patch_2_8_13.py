@@ -64,6 +64,11 @@ new_corner = '''<th id="selectAllCorner" aria-label="Выделить всю т�
 assert s.count(old_corner) == 1, "Не найден единственный старый символ угла таблицы"
 s = s.replace(old_corner, new_corner, 1)
 
+corner_old = 'aria-label="Выделить всю таблицу">▦</th>'
+corner_new = 'aria-label="Выделить всю таблицу"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" focusable="false" style="display:block;margin:auto"><path d="M4 6H20 M4 12H20 M4 18H20" fill="none" stroke="#3F4A52" stroke-width="2.2" stroke-linecap="round"/></svg></th>'
+assert s.count(corner_old) == 1, "Не найден единственный старый угловой символ таблицы"
+s = s.replace(corner_old, corner_new, 1)
+
 html.write_text(s, encoding="utf-8")
 
 # Remove the old silver texture from the header artwork. The transparent
