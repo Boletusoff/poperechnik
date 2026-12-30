@@ -12,18 +12,11 @@ s = html.read_text(encoding="utf-8")
 assert "VERSION='2.8.12'" in s, "Ожидался исходный проект 2.8.12"
 s = s.replace("VERSION='2.8.12'", "VERSION='2.8.13'", 1)
 
-# Remove the previous heuristic that searched for visible numeric keys.
-s, n = re.subn(
-    r"<script>\s*/\* 2\.8\.11: lift transient notices by exactly one visible numeric-key height\. \*/.*?</script>",
-    "",
-    s,
-    count=1,
-    flags=re.S,
-)
-assert n == 1, "Не найден старый скрипт позиционирования подсказки 2.8.11"
+# The 2.8.12 base already contains the fixed keyboard-anchor implementation.
+assert "poperechnikToastLift211" not in s, "Обнаружен устаревший скрипт подсказок 2.8.11"
 
 css = r"""
-/* 2.8.12: the full header has one real background; artwork is transparent. */
+/* 2.8.13: one continuous deep-metallic header background. */
 :root { --keyboard-anchor-height: max(290px, min(48vh, 430px)); }
 header#appHeader {
   background:#A7B1BC!important;
@@ -35,14 +28,42 @@ header#appHeader img {
   background-color:transparent!important;
   background-image:none!important;
 }
-/* The toast lower edge is exactly the keyboard's reserved top coordinate,
-   even while #keyboard is display:none. No focus or keyboard-opening action. */
 .toast {
   bottom:var(--keyboard-anchor-height)!important;
+}
+/* Three dark, strictly horizontal strokes; preserve the corner cell's actions. */
+.grid th#selectAllCorner {
+  display:table-cell;
+  vertical-align:middle;
+  text-align:center;
+}
+.grid th#selectAllCorner .corner-lines {
+  display:inline-grid;
+  grid-template-rows:repeat(3,2px);
+  gap:4px;
+  width:20px;
+  height:14px;
+  vertical-align:middle;
+}
+.grid th#selectAllCorner .corner-lines i {
+  display:block;
+  width:20px;
+  height:2px;
+  margin:0;
+  padding:0;
+  background:#3F4A53;
+  border:0;
+  border-radius:1px;
 }
 """
 assert "</style>" in s, "Не найден закрывающий тег style"
 s = s.replace("</style>", css + "\n</style>", 1)
+# Replace only the corner symbol; keep its tap and long-press behavior unchanged.
+old_corner = '''<th id="selectAllCorner" aria-label="Выделить всю таблицу">▦</th>'''
+new_corner = '''<th id="selectAllCorner" aria-label="Выделить всю таблицу"><span class="corner-lines" aria-hidden="true"><i></i><i></i><i></i></span></th>'''
+assert s.count(old_corner) == 1, "Не найден единственный старый символ угла таблицы"
+s = s.replace(old_corner, new_corner, 1)
+
 html.write_text(s, encoding="utf-8")
 
 # Remove the old silver texture from the header artwork. The transparent
@@ -82,4 +103,4 @@ if sw.exists():
     assert "poperechnik-v48" in sw_text, "Неожиданный маркер кэша"
     sw.write_text(sw_text.replace("poperechnik-v48", "poperechnik-v49", 1), encoding="utf-8")
 
-print("2.8.13: deep metallic header background applied")
+print("2.8.13: deep metallic header and three horizontal corner lines applied")
