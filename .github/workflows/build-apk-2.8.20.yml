@@ -128,7 +128,7 @@ jobs:
           name: Poperechnik-2.8.20-test-build
           path: |
             versions/2.8.20/Poperechnik_2.8.20_TEST.apk
-            versions/2.8.19/Poperechnik_Android_project_v2.8.19_TEST.zip
+            versions/2.8.20/Poperechnik_Android_project_v2.8.20_TEST.zip
             versions/2.8.20/BUILD_REPORT_RU.txt
             versions/2.8.20/README.txt
           if-no-files-found: error
