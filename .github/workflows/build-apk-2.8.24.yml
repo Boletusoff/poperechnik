@@ -25,7 +25,7 @@ jobs:
           unzip -t versions/2.8.22/Poperechnik_Android_project_v2.8.22_TEST.zip
           mkdir -p "$RUNNER_TEMP/poperechnik"
           unzip -q versions/2.8.22/Poperechnik_Android_project_v2.8.22_TEST.zip -d "$RUNNER_TEMP/poperechnik"
-          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\\n' -quit)"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -n "$PROJECT_DIR"
           python3 scripts/patch_2_8_24.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -39,7 +39,7 @@ jobs:
           h=(root/'app/src/main/assets/www/index.html').read_text()
           g=(root/'app/build.gradle').read_text()
           j=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
-          for marker in ['slopeRatioL=v(\'slopeL\')','slopeRatioR=v(\'slopeR\')','stroke-dasharray="8 8"','--preview-sheet-width','--preview-sheet-height','nativePreviewScale','nativePreviewPan','profilePrevBtn','profileNextBtn','poperechnik.sheet.v3',"VERSION='2.8.24'"]:
+          for marker in ["slopeRatioL=v('slopeL')","slopeRatioR=v('slopeR')",'stroke-dasharray="8 8"','--preview-sheet-width','--preview-sheet-height','nativePreviewScale','nativePreviewPan','profilePrevBtn','profileNextBtn','poperechnik.sheet.v3',"VERSION='2.8.24'"]:
               assert marker in h, 'Missing baseline HTML marker: '+marker
           for marker in ['versionCode 278','versionName "2.8.24"','applicationId "ru.poperechnik.test228"']:
               assert marker in g, 'Missing Gradle marker: '+marker
@@ -49,7 +49,7 @@ jobs:
               assert marker not in h+j, 'Unexpected backup feature marker: '+marker
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',h,re.S)
           assert scripts
-          Path(sys.argv[2]).write_text('\\n;\\n'.join(scripts))
+          Path(sys.argv[2]).write_text('\n;\n'.join(scripts))
           PY
           node --check "$RUNNER_TEMP/check.js"
       - uses: actions/setup-java@v4
@@ -104,7 +104,7 @@ jobs:
           Автоматические проверки: базовые маркеры HTML/Android, отсутствие кода резервного копирования, JavaScript syntax, Gradle clean assembleDebug, APK package/version/signature, ZIP integrity.
           Требуется проверка на физическом телефоне после установки поверх 2.8.23.
           EOF
-          printf 'Поперечник 2.8.24 — тестовая сборка на основе проверенной версии 2.8.22, без функций резервного копирования.
+          printf '%s\n' 'Поперечник 2.8.24 — тестовая сборка на основе проверенной версии 2.8.22, без функций резервного копирования.' > "$D/README.txt"
 ' > "$D/README.txt"
       - uses: actions/upload-artifact@v4
         with:
