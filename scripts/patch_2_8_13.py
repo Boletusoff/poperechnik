@@ -58,12 +58,7 @@ header#appHeader img {
 """
 assert "</style>" in s, "Не найден закрывающий тег style"
 s = s.replace("</style>", css + "\n</style>", 1)
-# Replace only the corner symbol; keep its tap and long-press behavior unchanged.
-old_corner = '''<th id="selectAllCorner" aria-label="Выделить всю таблицу">▦</th>'''
-new_corner = '''<th id="selectAllCorner" aria-label="Выделить всю таблицу"><span class="corner-lines" aria-hidden="true"><i></i><i></i><i></i></span></th>'''
-assert s.count(old_corner) == 1, "Не найден единственный старый символ угла таблицы"
-s = s.replace(old_corner, new_corner, 1)
-
+# Replace the corner symbol once with three strictly horizontal SVG strokes.
 corner_old = 'aria-label="Выделить всю таблицу">▦</th>'
 corner_new = 'aria-label="Выделить всю таблицу"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" focusable="false" style="display:block;margin:auto"><path d="M4 6H20 M4 12H20 M4 18H20" fill="none" stroke="#3F4A52" stroke-width="2.2" stroke-linecap="round"/></svg></th>'
 assert s.count(corner_old) == 1, "Не найден единственный старый угловой символ таблицы"
