@@ -143,7 +143,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4 5; do
             git fetch origin consolidated-2.6.0
-            git reset --soft origin/consolidated-2.6.0
+            git reset --hard origin/consolidated-2.6.0
             git add versions/2.8.12/Poperechnik_2.8.12_TEST.apk versions/2.8.12/Poperechnik_Android_project_v2.8.12_TEST.zip versions/2.8.12/BUILD_REPORT_RU.txt versions/2.8.12/README.txt
             if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
             git commit -m "Build Poperechnik 2.8.12 test APK"
