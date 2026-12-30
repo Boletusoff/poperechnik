@@ -1,0 +1,288 @@
+name: Build Poperechnik 2.8.21 test
+on:
+  push:
+    branches: [consolidated-2.6.0]
+    paths:
+      - ".github/workflows/build-apk-2.8.21.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: poperechnik-2.8.21-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+      - name: Restore exact 2.8.20 project and apply three requested changes
+        run: |
+          set -euo pipefail
+          unzip -t versions/2.8.20/Poperechnik_Android_project_v2.8.20_TEST.zip
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.20/Poperechnik_Android_project_v2.8.20_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re,sys
+          root=Path(sys.argv[1])
+          hp=root/'app/src/main/assets/www/index.html'
+          s=hp.read_text(encoding='utf-8')
+          a=s.find('let profilePreviewZoom=1,profilePreviewBaseWidth=0,profilePreviewBaseHeight=0;')
+          b=s.find("document.addEventListener('keydown',e=>{if(e.key==='Escape'",a)
+          assert a>=0 and b>a, 'preview JS markers not found'
+          b=s.find('\n',b)
+          js=r"""let profilePreviewZoom=1,profilePreviewBaseWidth=0,profilePreviewBaseHeight=0;
+          function profilePreviewElements(){return {body:$('profilePreview').querySelector('.profile-preview-body'),stage:$('profilePreviewStage'),sheet:$('profilePreviewSheet')};}
+          function profilePreviewBaseSize(){const {body}=profilePreviewElements();const w=Math.max(160,body.clientWidth-16),h=Math.max(120,body.clientHeight-16);return {width:Math.min(w,h*297/210),height:Math.min(w,h*297/210)*210/297};}
+          function applyProfilePreviewZoom(){const {body,stage,sheet}=profilePreviewElements();if(!profilePreviewBaseWidth){const b=profilePreviewBaseSize();profilePreviewBaseWidth=b.width;profilePreviewBaseHeight=b.height;}const width=profilePreviewBaseWidth*profilePreviewZoom,height=profilePreviewBaseHeight*profilePreviewZoom;stage.style.width=Math.max(body.clientWidth-16,width)+'px';stage.style.height=Math.max(body.clientHeight-16,height)+'px';sheet.style.width=width+'px';sheet.style.height=height+'px';}
+          window.nativePreviewScale=(factor,focusX,focusY)=>{if(!$('profilePreview').classList.contains('open'))return;const {body,stage,sheet}=profilePreviewElements();if(!profilePreviewBaseWidth){const b=profilePreviewBaseSize();profilePreviewBaseWidth=b.width;profilePreviewBaseHeight=b.height;}const br=body.getBoundingClientRect(),sh=sheet.getBoundingClientRect(),cs=getComputedStyle(body),padL=parseFloat(cs.paddingLeft)||0,padT=parseFloat(cs.paddingTop)||0;const localX=focusX-br.left-body.clientLeft-padL,localY=focusY-br.top-body.clientTop-padT;const ax=Math.max(0,Math.min(profilePreviewBaseWidth,(focusX-sh.left)/Math.max(1,sh.width)*profilePreviewBaseWidth)),ay=Math.max(0,Math.min(profilePreviewBaseHeight,(focusY-sh.top)/Math.max(1,sh.height)*profilePreviewBaseHeight));const old=profilePreviewZoom;profilePreviewZoom=Math.max(1,Math.min(4,old*factor));if(Math.abs(profilePreviewZoom-old)<.001)return;applyProfilePreviewZoom();const ox=Math.max(0,(stage.clientWidth-sheet.offsetWidth)/2),oy=Math.max(0,(stage.clientHeight-sheet.offsetHeight)/2);body.scrollLeft=Math.max(0,Math.min(body.scrollWidth-body.clientWidth,ox+ax*profilePreviewZoom-localX));body.scrollTop=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,oy+ay*profilePreviewZoom-localY));};
+          window.nativePreviewPan=(dx,dy)=>{if(!$('profilePreview').classList.contains('open'))return;const {body}=profilePreviewElements();body.scrollLeft=Math.max(0,Math.min(body.scrollWidth-body.clientWidth,body.scrollLeft-dx));body.scrollTop=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,body.scrollTop-dy));};
+          function activeProfileRows(){return state.rows.map((_,i)=>i).filter(i=>rowInputsComplete(i));}
+          function refreshProfileNavigation(){const rows=activeProfileRows(),pos=rows.indexOf(state.active.r);$('profilePrevBtn').hidden=pos<=0;$('profileNextBtn').hidden=pos<0||pos>=rows.length-1;}
+          function navigateProfile(delta){const rows=activeProfileRows();if(!rows.length)return;let pos=rows.indexOf(state.active.r);if(pos<0){pos=rows.findIndex(i=>i>=state.active.r);if(pos<0)pos=rows.length-1;}const target=pos+delta;if(target<0||target>=rows.length)return;state.active={r:rows[target],c:state.active.c};state.range={r0:rows[target],r1:rows[target],c0:state.active.c,c1:state.active.c};render();$('profilePreviewSvg').innerHTML=$('profile').innerHTML;refreshProfileNavigation();}
+          function openProfilePreview(){updateProfile();$('profilePreviewTitle').textContent='Поперечник';$('profilePreviewSvg').innerHTML=$('profile').innerHTML;$('profilePreviewSvg').setAttribute('viewBox','0 0 1200 848.53');$('profilePreviewArea').textContent='';profilePreviewZoom=1;profilePreviewBaseWidth=0;profilePreviewBaseHeight=0;$('profilePreview').classList.add('open');hideKeyboard();refreshProfileNavigation();if(window.AndroidGestures)AndroidGestures.setPreviewOpen(true);requestAnimationFrame(()=>{applyProfilePreviewZoom();const body=profilePreviewElements().body;body.scrollLeft=0;body.scrollTop=0;});}
+          function closeProfilePreview(){$('profilePreview').classList.remove('open');if(window.AndroidGestures)AndroidGestures.setPreviewOpen(false);profilePreviewZoom=1;profilePreviewBaseWidth=0;profilePreviewBaseHeight=0;const {stage,sheet}=profilePreviewElements();stage.style.width='';stage.style.height='';sheet.style.width='';sheet.style.height='';}
+          $('profilePreviewClose').addEventListener('click',closeProfilePreview);
+          $('profilePrevBtn').addEventListener('click',()=>navigateProfile(-1));$('profileNextBtn').addEventListener('click',()=>navigateProfile(1));
+          document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profilePreview').classList.contains('open'))closeProfilePreview();});"""
+          s=s[:a]+js+s[b:]
+          close='<button class="profile-preview-close" id="profilePreviewClose" type="button" aria-label="Закрыть">×</button>'
+          assert s.count(close)==1, 'close button marker mismatch'
+          s=s.replace(close,close+'<div class="profile-preview-navigation" aria-label="Переключение поперечников"><button id="profilePrevBtn" type="button" aria-label="Предыдущий поперечник">‹</button><button id="profileNextBtn" type="button" aria-label="Следующий поперечник">›</button></div>',1)
+          css="""<style>
+          /* 2.8.21: fixed preview navigation, aligned with the close control. */
+          .profile-preview-navigation{position:absolute!important;z-index:31!important;top:58px!important;left:50%!important;transform:translateX(-50%)!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;height:42px!important;}
+          .profile-preview-navigation button{width:42px!important;height:42px!important;min-width:42px!important;border:1px solid #87939c!important;border-radius:4px!important;background:#354653!important;color:#fff!important;font-size:32px!important;font-weight:500!important;line-height:1!important;padding:0!important;}
+          .profile-preview-navigation button[hidden]{display:none!important;}
+          </style>
+          """
+          s=s.replace('</head>',css+'</head>',1)
+          old=' const pts=[TL,TC,TR,BL,BC,BR,XL,XR],xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);'
+          new=' const leftActive=!(B===0&&oL===0),rightActive=!(C===0&&oR===0),leftSlope=oL!==0,rightSlope=oR!==0;\n const pts=[...(leftActive?[TL,BL]:[]),TC,BC,...(rightActive?[TR,BR]:[]),...(leftSlope?[XL]:[]),...(rightSlope?[XR]:[])],xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);'
+          assert s.count(old)==1,'geometry points marker mismatch';s=s.replace(old,new,1)
+          old=' out+=line(TL,TC)+line(TC,TR)+line(BL,BC)+line(BC,BR)+line(XL,TL)+line(TR,XR)+line(TL,BL)+line(TR,BR)+line(XL,BL)+line(BR,XR);'
+          new=' if(leftActive){if(bL>0)out+=line(TL,TC)+line(BL,BC);out+=line(TL,BL);if(leftSlope)out+=line(XL,TL)+line(XL,BL);}\n if(rightActive){if(bR>0)out+=line(TC,TR)+line(BC,BR);out+=line(TR,BR);if(rightSlope)out+=line(TR,XR)+line(BR,XR);}'
+          assert s.count(old)==1,'geometry line marker mismatch';s=s.replace(old,new,1)
+          old=""" out+=horizontal(TL,TC,n2(bL),-BASE*1.25)+horizontal(TC,TR,n2(bR),-BASE*1.25);
+          out+=labelAlong(XL,TL,n2(Math.hypot(TL.x-XL.x,TL.y-XL.y)),-BASE*1.1);
+          out+=labelAlong(TR,XR,n2(Math.hypot(TR.x-XR.x,TR.y-XR.y)),-BASE*1.1);
+          out+=vertical(TL,BL,n2(hL),BASE*1.25)+vertical(TR,BR,n2(hR),-BASE*1.25);
+          out+=vertical(TC,BC,n2(K),BASE*1.25,BASE);
+          out+=horizontal(XL,BL,n2(Math.max(0,M-bL)),BASE*1.1)+horizontal(BR,XR,n2(Math.max(0,N-bR)),BASE*1.1);
+          out+=horizontal(BL,BC,n2(bL),BASE*1.1)+horizontal(BC,BR,n2(bR),BASE*1.1);"""
+          new=""" if(leftActive&&bL>0)out+=horizontal(TL,TC,n2(bL),-BASE*1.25);
+          if(rightActive&&bR>0)out+=horizontal(TC,TR,n2(bR),-BASE*1.25);
+          if(leftSlope)out+=labelAlong(XL,TL,n2(Math.hypot(TL.x-XL.x,TL.y-XL.y)),-BASE*1.1);
+          if(rightSlope)out+=labelAlong(TR,XR,n2(Math.hypot(TR.x-XR.x,TR.y-XR.y)),-BASE*1.1);
+          if(leftActive)out+=vertical(TL,BL,n2(hL),BASE*1.25);
+          if(rightActive)out+=vertical(TR,BR,n2(hR),-BASE*1.25);
+          out+=vertical(TC,BC,n2(K),BASE*1.25,BASE);
+          if(leftSlope)out+=horizontal(XL,BL,n2(Math.max(0,M-bL)),BASE*1.1);
+          if(rightSlope)out+=horizontal(BR,XR,n2(Math.max(0,N-bR)),BASE*1.1);
+          if(leftActive&&bL>0)out+=horizontal(BL,BC,n2(bL),BASE*1.1);
+          if(rightActive&&bR>0)out+=horizontal(BC,BR,n2(bR),BASE*1.1);"""
+          assert s.count(old)==1,'geometry labels marker mismatch';s=s.replace(old,new,1)
+          old=""" const s1L=Math.max(0,bL*(K+hL)/2),s1R=Math.max(0,bR*(K+hR)/2),s2L=Math.max(0,.5*hL*Math.max(0,M-bL)),s2R=Math.max(0,.5*hR*Math.max(0,N-bR));
+          const cL=xy({x:-bL/2,y:(TL.y+BL.y)/2}),cR=xy({x:bR/2,y:(TR.y+BR.y)/2});
+          out+=txt(cL.x-12,cL.y,'S='+n2(s1L)+' м²')+txt(cR.x+12,cR.y,'S='+n2(s1R)+' м²');
+          if(s2L>0)out+=fitTriangle(XL,TL,BL,'S='+n2(s2L)+' м²');
+          if(s2R>0)out+=fitTriangle(XR,TR,BR,'S='+n2(s2R)+' м²');
+          const overallOffset=Math.max(3.2*BASE,Math.min(5*BASE,848.53-geomBottom-5*BASE));
+          out+=overallDim(XL,BC,n2(M),overallOffset)+overallDim(BC,XR,n2(N),overallOffset);
+          [XL,TL,BL,TC,BC,TR,BR,XR].forEach(p=>out+=mark(p));"""
+          new=""" const s1L=leftActive?Math.max(0,bL*(K+hL)/2):0,s1R=rightActive?Math.max(0,bR*(K+hR)/2):0,s2L=leftSlope?Math.max(0,.5*hL*Math.max(0,M-bL)):0,s2R=rightSlope?Math.max(0,.5*hR*Math.max(0,N-bR)):0;
+          if(leftActive&&s1L>0){const cL=xy({x:-bL/2,y:(TL.y+BL.y)/2});out+=txt(cL.x-12,cL.y,'S='+n2(s1L)+' м²');}
+          if(rightActive&&s1R>0){const cR=xy({x:bR/2,y:(TR.y+BR.y)/2});out+=txt(cR.x+12,cR.y,'S='+n2(s1R)+' м²');}
+          if(leftSlope&&s2L>0)out+=fitTriangle(XL,TL,BL,'S='+n2(s2L)+' м²');
+          if(rightSlope&&s2R>0)out+=fitTriangle(XR,TR,BR,'S='+n2(s2R)+' м²');
+          const overallOffset=Math.max(3.2*BASE,Math.min(5*BASE,848.53-geomBottom-5*BASE));
+          if(leftActive)out+=overallDim(leftSlope?XL:TL,BC,n2(M),overallOffset);
+          if(rightActive)out+=overallDim(BC,rightSlope?XR:TR,n2(N),overallOffset);
+          [...(leftSlope?[XL]:[]),...(leftActive?[TL,BL]:[]),TC,BC,...(rightActive?[TR,BR]:[]),...(rightSlope?[XR]:[])].forEach(p=>out+=mark(p));"""
+          assert s.count(old)==1,'geometry area marker mismatch';s=s.replace(old,new,1)
+          assert s.count("VERSION='2.8.20'")==1,'HTML version marker mismatch'
+          s=s.replace("VERSION='2.8.20'","VERSION='2.8.21'",1)
+          hp.write_text(s,encoding='utf-8')
+          jp=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
+          j=jp.read_text(encoding='utf-8')
+          j=j.replace('import android.view.View;','import android.view.View;\nimport android.view.MotionEvent;\nimport android.view.ViewConfiguration;\nimport android.view.ScaleGestureDetector;')
+          j=j.replace('private WebView webView;','private GestureWebView webView;')
+          j=j.replace('webView = new WebView(this);','webView = new GestureWebView(this);')
+          j=j.replace('webView.addJavascriptInterface(new PrintBridge(), "AndroidPrint");','webView.addJavascriptInterface(new PrintBridge(), "AndroidPrint");\n        webView.addJavascriptInterface(new GestureBridge(), "AndroidGestures");')
+          assert 'private GestureWebView webView;' in j and 'new GestureWebView(this)' in j
+          native=r'''
+              private class GestureBridge {
+                  @JavascriptInterface public void setPreviewOpen(boolean open) {
+                      runOnUiThread(() -> { if (webView != null) webView.setPreviewOpen(open); });
+                  }
+              }
+              private class GestureWebView extends WebView {
+                  private final ScaleGestureDetector scaleDetector;
+                  private boolean previewOpen=false,gestureActive=false,cancelledWebTouch=false;
+                  private float downX,downY,lastX,lastY;
+                  private final float touchSlop;
+                  GestureWebView(Context context) {
+                      super(context);
+                      touchSlop=ViewConfiguration.get(context).getScaledTouchSlop();
+                      scaleDetector=new ScaleGestureDetector(context,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                          @Override public boolean onScale(ScaleGestureDetector d){
+                              float den=getResources().getDisplayMetrics().density;
+                              float x=(d.getFocusX()-getPaddingLeft())/den,y=(d.getFocusY()-getPaddingTop())/den;
+                              evaluateJavascript("window.nativePreviewScale&&window.nativePreviewScale("+d.getScaleFactor()+","+x+","+y+");",null);
+                              return true;
+                          }
+                      });
+                  }
+                  void setPreviewOpen(boolean open){previewOpen=open;gestureActive=false;cancelledWebTouch=false;}
+                  private void cancelWebTouch(MotionEvent src){
+                      if(cancelledWebTouch)return;
+                      MotionEvent c=MotionEvent.obtain(src);c.setAction(MotionEvent.ACTION_CANCEL);
+                      super.dispatchTouchEvent(c);c.recycle();cancelledWebTouch=true;
+                  }
+                  private void pan(float dx,float dy){
+                      float den=getResources().getDisplayMetrics().density;
+                      evaluateJavascript("window.nativePreviewPan&&window.nativePreviewPan("+(dx/den)+","+(dy/den)+");",null);
+                  }
+                  @Override public boolean dispatchTouchEvent(MotionEvent e){
+                      if(!previewOpen)return super.dispatchTouchEvent(e);
+                      int a=e.getActionMasked();
+                      if(a==MotionEvent.ACTION_DOWN){
+                          downX=lastX=e.getX();downY=lastY=e.getY();gestureActive=false;cancelledWebTouch=false;
+                          scaleDetector.onTouchEvent(e);return super.dispatchTouchEvent(e);
+                      }
+                      if(a==MotionEvent.ACTION_POINTER_DOWN&&e.getPointerCount()>=2){
+                          cancelWebTouch(e);gestureActive=true;scaleDetector.onTouchEvent(e);return true;
+                      }
+                      if(a==MotionEvent.ACTION_MOVE){
+                          if(e.getPointerCount()>=2){
+                              if(!gestureActive)cancelWebTouch(e);
+                              gestureActive=true;scaleDetector.onTouchEvent(e);return true;
+                          }
+                          float x=e.getX(),y=e.getY();
+                          if(!gestureActive&&Math.hypot(x-downX,y-downY)>touchSlop){
+                              cancelWebTouch(e);gestureActive=true;lastX=x;lastY=y;return true;
+                          }
+                          if(gestureActive){scaleDetector.onTouchEvent(e);pan(x-lastX,y-lastY);lastX=x;lastY=y;return true;}
+                          return super.dispatchTouchEvent(e);
+                      }
+                      if(a==MotionEvent.ACTION_POINTER_UP){
+                          scaleDetector.onTouchEvent(e);int k=e.getActionIndex()==0?1:0;
+                          if(e.getPointerCount()>1){lastX=e.getX(k);lastY=e.getY(k);}
+                          return gestureActive||super.dispatchTouchEvent(e);
+                      }
+                      if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL){
+                          scaleDetector.onTouchEvent(e);boolean used=gestureActive;gestureActive=false;cancelledWebTouch=false;
+                          return used||super.dispatchTouchEvent(e);
+                      }
+                      if(gestureActive){scaleDetector.onTouchEvent(e);return true;}
+                      return super.dispatchTouchEvent(e);
+                  }
+              }
+          '''
+          marker='    private class PrintBridge {'
+          assert j.count(marker)==1,'Java insertion marker mismatch'
+          j=j.replace(marker,native+'\n'+marker,1)
+          jp.write_text(j,encoding='utf-8')
+          gp=root/'app/build.gradle';g=gp.read_text(encoding='utf-8')
+          assert g.count('versionCode 274')==1 and g.count('versionName "2.8.20"')==1
+          gp.write_text(g.replace('versionCode 274','versionCode 275',1).replace('versionName "2.8.20"','versionName "2.8.21"',1),encoding='utf-8')
+          print('2.8.21 source patch applied')
+          PY
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Verify source changes and JavaScript syntax
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" "$RUNNER_TEMP/check.js" <<'PY'
+          from pathlib import Path
+          import re,sys
+          p=Path(sys.argv[1]);h=(p/'app/src/main/assets/www/index.html').read_text();j=(p/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text();g=(p/'app/build.gradle').read_text()
+          for m,s in [("VERSION='2.8.21'",h),("versionCode 275",g),('versionName "2.8.21"',g),("profilePrevBtn",h),("profileNextBtn",h),("leftActive=!(B===0&&oL===0)",h),("rightActive=!(C===0&&oR===0)",h),("nativePreviewScale",h),("nativePreviewPan",h),("ScaleGestureDetector",j),("GestureWebView",j),("setPreviewOpen",j),("applicationId \"ru.poperechnik.test228\"",g),("poperechnik.sheet.v3",h)]:
+            assert m in s, "Missing marker "+m
+          scripts=re.findall(r"<script[^>]*>(.*?)</script>",h,re.S);assert scripts
+          Path(sys.argv[2]).write_text("\n;\n".join(scripts))
+          PY
+          node --check "$RUNNER_TEMP/check.js"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          test -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Ensure stable debug signing key
+        run: |
+          mkdir -p ~/.android
+          if [[ ! -s ~/.android/debug.keystore ]]; then keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000; fi
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
+          test "$EXPECTED" = "$ACTUAL"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='275' versionName='2.8.21'"
+      - name: Package version files
+        run: |
+          set -euo pipefail
+          D="$GITHUB_WORKSPACE/versions/2.8.21"; mkdir -p "$D"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$D/Poperechnik_2.8.21_TEST.apk"
+          (cd "$PROJECT_DIR" && zip -qr "$D/Poperechnik_Android_project_v2.8.21_TEST.zip" . -x './.gradle/*' './.gradle-*-backup/*' './app/build/*')
+          unzip -t "$D/Poperechnik_Android_project_v2.8.21_TEST.zip"
+          cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.8.21 — отчёт тестовой сборки
+          Основа: полный проект 2.8.20; рабочая ветка consolidated-2.6.0; main не изменялась.
+          Просмотр: pinch zoom и перемещение листа обрабатываются Android ScaleGestureDetector и нативным слоем WebView; жесты передаются в область просмотра листа.
+          Навигация: две кнопки на высоте крестика переключают только полностью заполненные строки; крайние кнопки скрываются.
+          Геометрия: независимые левые и правые ветви для нулевой ширины и нулевого заложения; при одновременном нуле сторона исключается из чертежа.
+          Остальные функции, таблица, расчёты, клавиатура, контекстное меню, настройки, applicationId ru.poperechnik.test228 и localStorage poperechnik.sheet.v3 сохранены от 2.8.20.
+          Проверки: патч, синтаксис JavaScript, Gradle clean assembleDebug, идентификатор, версия и подпись APK, структура ZIP проекта.
+          Требуется проверка на физическом телефоне: pinch zoom, pan, переключение крайних/средних поперечников и все четыре сочетания ширины/заложения на обеих сторонах.
+          EOF
+          printf 'Поперечник 2.8.21 — тестовая сборка. APK, полный Android-проект и отчёт находятся в этой папке. Основа — 2.8.20; ветка consolidated-2.6.0; main не изменялась.\n' > "$D/README.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.21-test-build
+          path: |
+            versions/2.8.21/Poperechnik_2.8.21_TEST.apk
+            versions/2.8.21/Poperechnik_Android_project_v2.8.21_TEST.zip
+            versions/2.8.21/BUILD_REPORT_RU.txt
+            versions/2.8.21/README.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit generated version files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch origin consolidated-2.6.0
+            git reset --hard origin/consolidated-2.6.0
+            git add versions/2.8.21/Poperechnik_2.8.21_TEST.apk versions/2.8.21/Poperechnik_Android_project_v2.8.21_TEST.zip versions/2.8.21/BUILD_REPORT_RU.txt versions/2.8.21/README.txt
+            if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
+            git commit -m "Build Poperechnik 2.8.21 test APK"
+            if git push origin HEAD:consolidated-2.6.0; then exit 0; fi
+            sleep 3
+          done
+          exit 1
