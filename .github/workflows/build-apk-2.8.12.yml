@@ -1,4 +1,4 @@
-name: Build Poperechnik 2.8.12
+name: Build Poperechnik 2.8.12 test
 on:
   push:
     branches: [consolidated-2.6.0]
