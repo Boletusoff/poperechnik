@@ -4,7 +4,7 @@ on:
     branches: [consolidated-2.6.0]
     paths:
       - ".github/workflows/build-apk-2.8.13.yml"
-      - "scripts/patch_2_8_12.py"
+      - "scripts/patch_2_8_13.py"
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
           python3 -m pip install --break-system-packages pillow numpy
-          python3 scripts/patch_2_8_12.py "$PROJECT_DIR"
+          python3 scripts/patch_2_8_13.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Verify source changes and JavaScript
         run: |
@@ -49,16 +49,20 @@ jobs:
             ("fitTriangle",h),
             ("font-style=\"normal\"",h),
             ("S поперечника =",h),
-            ("2.8.13: the full header has one real background",h),
+            ("2.8.13: one continuous deep-metallic header background",h),
             ("keyboard-anchor-height",h),
             ("background:#A7B1BC",h),
             ("height:12px",h),
             ("bottom:var(--keyboard-anchor-height)",h),
+            ("corner-lines",h),
+            ("background:#3F4A53",h),
+            ("<i></i><i></i><i></i>",h),
           ]
           for marker,source in checks:
             assert marker in source, "Missing " + marker
           assert "font-style=\"italic\"" not in h
           assert "poperechnikToastLift211" not in h
+          assert "▦" not in h
           from PIL import Image
           header=Image.open(p/"app/src/main/assets/www/header-poperechnik-silver.png")
           assert header.mode=="RGBA" and header.getpixel((0,0))[3]==0, "Header artwork background is not transparent"
@@ -120,6 +124,7 @@ jobs:
           Чертёж: все размерные линии, кроме двух нижних общих, удалены; нижние линии имеют засечки вместо стрелок. Размерные значения внутри чертежа остаются текстовыми подписями без выносных линий.
           Текст: единый шрифт Arial без курсива и единый базовый кегль для всех подписей; надписи площадей в боковых треугольниках автоматически уменьшаются, чтобы помещаться внутри контура; общая площадь — немного крупнее и жирным.
           Толщина дорожной одежды выводится числовым значением по центральной оси.
+          Угол таблицы: прежний заштрихованный символ заменён тремя тёмными строго горизонтальными параллельными линиями без рамки; действия ячейки сохранены.
           Геометрия и значения продолжают вычисляться по данным выбранной строки таблицы.
           Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
           Проверки: патч, синтаксис JavaScript, Gradle clean assembleDebug, идентификатор приложения, версия и подпись APK, структура ZIP проекта.
