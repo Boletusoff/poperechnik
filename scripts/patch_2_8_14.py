@@ -7,16 +7,12 @@ s=html.read_text(encoding="utf-8")
 assert "VERSION='2.8.13'" in s, "Ожидался исходный проект 2.8.13"
 s=s.replace("VERSION='2.8.13'","VERSION='2.8.14'",1)
 css=r"""
-/* 2.8.14: prevent the header press feedback from shrinking and clipping its edges. */
+/* 2.8.14: keep the normal press feedback, but prevent the header from scaling inward. */
 header#appHeader {
-  overflow:visible!important;
   -webkit-tap-highlight-color:transparent!important;
 }
 header#appHeader:active {
   transform:none!important;
-  filter:none!important;
-  box-shadow:none!important;
-  transition:none!important;
 }
 """
 assert "</style>" in s
@@ -34,4 +30,4 @@ if sw.exists():
     if "poperechnik-v49" in t:
         t=t.replace("poperechnik-v49","poperechnik-v50",1)
         sw.write_text(t,encoding="utf-8")
-print("2.8.14: header tap animation no longer scales, darkens, shadows, or clips the header")
+print("2.8.14: header keeps its press feedback without shrinking inward")
