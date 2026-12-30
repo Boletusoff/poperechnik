@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: consolidated-2.6.0
-      - name: Restore exact 2.8.16 project and apply viewport fix
+      - name: Restore exact 2.8.16 project and apply drawing-only patch
         run: |
           set -euo pipefail
           unzip -t versions/2.8.16/Poperechnik_Android_project_v2.8.16_TEST.zip
@@ -52,6 +52,12 @@ jobs:
             ("v.setPadding(leftInset, topInset, rightInset, bottomInset)",j),
             ("keyboard-anchor-height",h),
             ("bottom:var(--keyboard-anchor-height)",h),
+            ("line(TL,BL)",h),
+            ("line(TR,BR)",h),
+            ("line(XL,BL)",h),
+            ("line(BR,XR)",h),
+            ("sheet.style.transform",h),
+            ("overallY=geomBottom+overallOffset",h),
           ]
           for marker,source in checks:
             assert marker in source, "Missing " + marker
