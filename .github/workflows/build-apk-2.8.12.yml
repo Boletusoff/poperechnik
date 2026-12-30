@@ -4,7 +4,7 @@ on:
     branches: [consolidated-2.6.0]
     paths:
       - ".github/workflows/build-apk-2.8.12.yml"
-      - "scripts/patch_2_8_11.py"
+      - "scripts/patch_2_8_12.py"
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,12 +22,12 @@ jobs:
       - name: Restore exact 2.8.11 project and apply 2.8.12 changes
         run: |
           set -euo pipefail
-          unzip -t versions/2.8.10/Poperechnik_Android_project_v2.8.10_TEST.zip
+          unzip -t versions/2.8.11/Poperechnik_Android_project_v2.8.11_TEST.zip
           mkdir -p "$RUNNER_TEMP/poperechnik"
-          unzip -q versions/2.8.10/Poperechnik_Android_project_v2.8.10_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.11/Poperechnik_Android_project_v2.8.11_TEST.zip -d "$RUNNER_TEMP/poperechnik"
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
-          python3 scripts/patch_2_8_11.py "$PROJECT_DIR"
+          python3 scripts/patch_2_8_12.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Verify source changes and JavaScript
         run: |
@@ -49,7 +49,7 @@ jobs:
             ("font-style=\"normal\"",h),
             ("S поперечника =",h),
             ("2.8.12: the full header has one real background",h),
-            ("poperechnikToastLift211",h),
+            ("keyboard-anchor-height",h),
             ("background:#e5e9ef",h),
             ("height:12px",h),
             ("bottom:var(--keyboard-anchor-height)",h),
