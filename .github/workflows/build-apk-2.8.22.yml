@@ -40,7 +40,7 @@ jobs:
           for x in ['versionCode 276','versionName "2.8.22"','applicationId "ru.poperechnik.test228"']: assert x in g, 'Missing Gradle marker: '+x
           for x in ['ScaleGestureDetector','GestureWebView','setPreviewOpen']: assert x in j, 'Missing Android gesture marker: '+x
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',h,re.S);assert scripts
-          Path(sys.argv[2]).write_text("\\n;\\n".join(scripts))
+          Path(sys.argv[2]).write_text("\n;\n".join(scripts))
           PY
           node --check "$RUNNER_TEMP/check.js"
       - uses: actions/setup-java@v4
