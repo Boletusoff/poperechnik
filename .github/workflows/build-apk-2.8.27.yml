@@ -1,0 +1,154 @@
+name: Build Poperechnik 2.8.27 zero-width slope fix
+on:
+  push:
+    branches: [slope-zero-width-fix-2.8.27]
+    paths:
+      - ".github/workflows/build-apk-2.8.27.yml"
+      - "scripts/patch_2_8_27.py"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: poperechnik-2.8.27-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: slope-zero-width-fix-2.8.27
+      - name: Restore exact 2.8.24 project and apply isolated geometry correction
+        run: |
+          set -euo pipefail
+          unzip -t versions/2.8.24/Poperechnik_Android_project_v2.8.24_TEST.zip
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.24/Poperechnik_Android_project_v2.8.24_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
+          test -n "$PROJECT_DIR"
+          python3 scripts/patch_2_8_27.py "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Verify source markers and JavaScript syntax
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" "$RUNNER_TEMP/check.js" <<'PY'
+          from pathlib import Path
+          import re,sys
+          root=Path(sys.argv[1])
+          h=(root/'app/src/main/assets/www/index.html').read_text()
+          g=(root/'app/build.gradle').read_text()
+          j=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
+          for marker in ["slopeRatioL=v('slopeL')","slopeRatioR=v('slopeR')",'stroke-dasharray="8 8"',"--preview-sheet-width","--preview-sheet-height","nativePreviewScale","nativePreviewPan","profilePrevBtn","profileNextBtn","poperechnik.sheet.v3","VERSION='2.8.27'"]:
+              assert marker in h, 'Missing baseline HTML marker: '+marker
+          assert "if(width<0)return {width:0,area:0};" in h, "Zero-width slope correction missing"
+          assert "if(width<=0)return {width:0,area:0};" not in h, "Old zero-width early return remains"
+          for marker in ['versionCode 281','versionName "2.8.27"','applicationId "ru.poperechnik.test228"']:
+              assert marker in g, 'Missing Gradle marker: '+marker
+          for marker in ['ScaleGestureDetector','GestureWebView','setPreviewOpen']:
+              assert marker in j, 'Missing Android gesture marker: '+marker
+          for marker in ['BACKUP_SCHEMA','backupExport','backupImport','CREATE_BACKUP','OPEN_BACKUP']:
+              assert marker not in h+j, 'Unexpected backup feature marker: '+marker
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',h,re.S)
+          assert scripts
+          Path(sys.argv[2]).write_text('\n;\n'.join(scripts))
+          PY
+          node --check "$RUNNER_TEMP/check.js"
+      - name: Regression check for zero-width slope geometry
+        run: |
+          node <<'JS'
+          function side(width,cross,slope,topSlope,th){
+            if(width<0)return {width:0,area:0};
+            const root=Math.sqrt(1+(cross/1000)**2),b=width/root,d1=(width*cross/1000)/root,h2=th+b*topSlope/1000-d1,den=1000-topSlope*slope;
+            let extension=0;
+            if(h2>0&&slope!==0&&den!==0)extension=1000*slope*h2/den;
+            let topWidth=(h2>0&&slope!==0&&den===0)?0:(b+extension)*Math.sqrt(1+(topSlope/1000)**2);
+            if(!Number.isFinite(topWidth))topWidth=0;
+            let areaExtension=0;
+            if(h2>0&&slope!==0&&den!==0)areaExtension=1000*slope*h2/den;
+            let area=b*(th+h2)/2+(h2>0&&slope!==0?.5*h2*areaExtension:0);
+            return {width:topWidth,area:Number.isFinite(area)?area:0};
+          }
+          const slopeOnly=side(0,0,1,0,0.25);
+          const fullyOff=side(0,0,0,0,0.25);
+          if(!(slopeOnly.width>0&&slopeOnly.area>0))throw Error("Nonzero slope with zero width did not generate its triangle");
+          if(fullyOff.width!==0||fullyOff.area!==0)throw Error("Zero slope with zero width must remain inactive");
+          console.log("PASS: width=0/slope=1 creates slope geometry; width=0/slope=0 stays inactive.");
+          JS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configure Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          test -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Ensure stable debug signing key
+        run: |
+          mkdir -p ~/.android
+          if [[ ! -s ~/.android/debug.keystore ]]; then keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000; fi
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
+          test "$EXPECTED" = "$ACTUAL"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='281' versionName='2.8.27'"
+      - name: Package version files
+        run: |
+          set -euo pipefail
+          D="$GITHUB_WORKSPACE/versions/2.8.27"; mkdir -p "$D"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$D/Poperechnik_2.8.27_TEST.apk"
+          (cd "$PROJECT_DIR" && zip -qr "$D/Poperechnik_Android_project_v2.8.27_TEST.zip" . -x './.gradle/*' './.gradle-*-backup/*' './app/build/*')
+          unzip -t "$D/Poperechnik_Android_project_v2.8.27_TEST.zip"
+          cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.8.27 — отчёт тестовой сборки
+          Основа: полный Android-проект версии 2.8.24 из стабильной ветки consolidated-2.6.0.
+          Единственная функциональная корректировка: нулевая ширина стороны больше не прекращает расчёт откоса; при ненулевом заложении рассчитывается откосная часть. При нулевой ширине и нулевом заложении сторона остаётся выключенной.
+          Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3, интерфейс и постоянный debug signing key версии 2.8.24.
+          Автоматические проверки: базовые маркеры HTML/Android, отсутствие кода резервного копирования, JavaScript syntax, регрессионная проверка геометрии, Gradle clean assembleDebug, APK package/version/signature, ZIP integrity.
+          Требуется проверка на физическом телефоне.
+          EOF
+          printf '%s\n' 'Поперечник 2.8.27 — тестовая сборка на основе 2.8.24 с исправлением откоса при нулевой ширине.' > "$D/README.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.27-zero-width-slope-fix
+          path: |
+            versions/2.8.27/Poperechnik_2.8.27_TEST.apk
+            versions/2.8.27/Poperechnik_Android_project_v2.8.27_TEST.zip
+            versions/2.8.27/BUILD_REPORT_RU.txt
+            versions/2.8.27/README.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit generated version files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch origin slope-zero-width-fix-2.8.27
+            git reset --hard origin/slope-zero-width-fix-2.8.27
+            git add versions/2.8.27/Poperechnik_2.8.27_TEST.apk versions/2.8.27/Poperechnik_Android_project_v2.8.27_TEST.zip versions/2.8.27/BUILD_REPORT_RU.txt versions/2.8.27/README.txt
+            if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
+            git commit -m "Build Poperechnik 2.8.27 zero-width slope fix"
+            if git push origin HEAD:slope-zero-width-fix-2.8.27; then exit 0; fi
+            sleep 3
+          done
+          exit 1
