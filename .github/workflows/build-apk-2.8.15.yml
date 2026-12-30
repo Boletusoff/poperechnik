@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/build-apk-2.8.15.yml"
       - "scripts/patch_2_8_14.py"
+      - "scripts/patch_2_8_15.py"
   workflow_dispatch:
 permissions:
   contents: write
@@ -42,14 +43,14 @@ jobs:
           g=(p/'app/build.gradle').read_text()
           checks=[
             ("VERSION='2.8.15'",h),
-            ("versionCode 268",g),
+            ("versionCode 269",g),
             ('versionName "2.8.15"',g),
             ("13 dimension labels:",h),
-            ("Short triangle bases and trapezoid bases",h),
-            ("Complete cross-section fitted into a centered safe region",h),
+            ("triangle bases(2), trapezoid bases(2)",h),
+            ("Fit the complete cross-section into a centered safe region",h),
             ("The only dimension lines retained",h),
             ("fitTriangle",h),
-            ("Math.sin",h),
+            ("const fitTriangle=",h),
             ("font-style=\"normal\"",h),
             ("S поперечника =",h),
             ("2.8.13: one continuous deep-metallic header background.",h),
@@ -116,7 +117,7 @@ jobs:
           EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
           ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
           test "$EXPECTED" = "$ACTUAL"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='268' versionName='2.8.15'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='269' versionName='2.8.15'"
       - name: Package version files
         run: |
           set -euo pipefail
