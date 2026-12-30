@@ -59,7 +59,7 @@ jobs:
           import re
           scripts=re.findall(r"<script[^>]*>(.*?)</script>",h,re.S)
           assert scripts, "No inline JavaScript found"
-          Path(sys.argv[2]).write_text("\\n;\\n".join(scripts))
+          Path(sys.argv[2]).write_text("\n;\n".join(scripts))
           PY
           node --check "$RUNNER_TEMP/check.js"
       - uses: actions/setup-java@v4
