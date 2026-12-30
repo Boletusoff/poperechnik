@@ -1,7 +1,7 @@
 name: Build Poperechnik 2.8.25 restored baseline
 on:
   push:
-    branches: [consolidated-2.6.0]
+    branches: [release-id-test-2.8.25]
     paths:
       - ".github/workflows/build-apk-2.8.25.yml"
       - "scripts/patch_2_8_25.py"
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: consolidated-2.6.0
+          ref: release-id-test-2.8.25
       - name: Restore exact 2.8.22 project and set release build number
         run: |
           set -euo pipefail
@@ -121,12 +121,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+users.noreply.github.com"
           for i in 1 2 3 4 5; do
-            git fetch origin consolidated-2.6.0
-            git reset --hard origin/consolidated-2.6.0
+            git fetch origin release-id-test-2.8.25
+            git reset --hard origin/release-id-test-2.8.25
             git add versions/2.8.25/Poperechnik_2.8.25_TEST.apk versions/2.8.25/Poperechnik_Android_project_v2.8.25_TEST.zip versions/2.8.25/BUILD_REPORT_RU.txt versions/2.8.25/README.txt
             if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
             git commit -m "Build Poperechnik 2.8.25 restored baseline"
-            if git push origin HEAD:consolidated-2.6.0; then exit 0; fi
+            if git push origin HEAD:release-id-test-2.8.25; then exit 0; fi
             sleep 3
           done
           exit 1
