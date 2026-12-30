@@ -41,7 +41,10 @@ header#appHeader > * {
   border-color:transparent!important;
 }
 header#appHeader * {
+  background-color:transparent!important;
   background-image:none!important;
+  box-shadow:none!important;
+  border-color:transparent!important;
 }
 """
 
