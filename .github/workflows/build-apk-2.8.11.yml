@@ -1,0 +1,138 @@
+name: Build Poperechnik 2.8.11
+on:
+  push:
+    branches: [consolidated-2.6.0]
+    paths:
+      - ".github/workflows/build-apk-2.8.11.yml"
+      - "scripts/patch_2_8_11.py"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: poperechnik-2.8.11-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: consolidated-2.6.0
+      - name: Restore exact 2.8.9 project and apply 2.8.11 changes
+        run: |
+          set -euo pipefail
+          unzip -t versions/2.8.9/Poperechnik_Android_project_v2.8.9_TEST.zip
+          mkdir -p "$RUNNER_TEMP/poperechnik"
+          unzip -q versions/2.8.9/Poperechnik_Android_project_v2.8.9_TEST.zip -d "$RUNNER_TEMP/poperechnik"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
+          test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
+          python3 scripts/patch_2_8_11.py "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Verify source changes and JavaScript
+        run: |
+          set -euo pipefail
+          python3 - "$PROJECT_DIR" "$RUNNER_TEMP/check.js" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          h=(p/'app/src/main/assets/www/index.html').read_text()
+          g=(p/'app/build.gradle').read_text()
+          checks=[
+            ("VERSION='2.8.11'",h),
+            ("versionCode 265",g),
+            ('versionName "2.8.11"',g),
+            ("Only the actual cross-section contour",h),
+            ("The only dimension lines retained",h),
+            ("Road-surface thickness is shown on the central axis",h),
+            ("fitTriangle",h),
+            ("font-style=\"normal\"",h),
+            ("S поперечника =",h),\n            ("2.8.11: flat full-width header",h),\n            ("poperechnikToastLift211",h),\n            ("background:#e5e9ef",h),\n            ("height:12px",h),
+          ]
+          for marker,source in checks:
+            assert marker in source, "Missing " + marker
+          assert "font-style=\"italic\"" not in h
+          Path(sys.argv[2]).write_text(h.split("<script>",1)[1].split("</script>",1)[0])
+          PY
+          node --check "$RUNNER_TEMP/check.js"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          test -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: poperechnik-debug-keystore-v1
+      - name: Ensure stable debug signing key
+        run: |
+          mkdir -p ~/.android
+          if [[ ! -s ~/.android/debug.keystore ]]; then keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000; fi
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
+          ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
+          test "$EXPECTED" = "$ACTUAL"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='265' versionName='2.8.11'"
+      - name: Package version files
+        run: |
+          set -euo pipefail
+          D="$GITHUB_WORKSPACE/versions/2.8.11"; mkdir -p "$D"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$D/Poperechnik_2.8.11_TEST.apk"
+          (cd "$PROJECT_DIR" && zip -qr "$D/Poperechnik_Android_project_v2.8.11_TEST.zip" . -x './.gradle/*' './.gradle-*-backup/*' './app/build/*')
+          unzip -t "$D/Poperechnik_Android_project_v2.8.11_TEST.zip"
+          cat > "$D/BUILD_REPORT_RU.txt" <<'EOF'
+          Поперечник 2.8.11 — отчёт тестовой сборки
+          Основа: полный проект 2.8.10; рабочая ветка consolidated-2.6.0; main не изменялась.
+          Шапка: сплошной монохромный серебристо-серый фон по всей ширине без отдельной вставки за заголовком и эскизом; зелёная полоса непрерывная, высотой 12 px.\n          Уведомления: всплывающие сообщения поднимаются на высоту одного видимого корпуса цифровой клавиши; высота определяется динамически.\n          Чертёж: все размерные линии, кроме двух нижних общих, удалены; нижние линии имеют засечки вместо стрелок. Размерные значения внутри чертежа остаются текстовыми подписями без выносных линий.
+          Текст: единый шрифт Arial без курсива и единый базовый кегль для всех подписей; надписи площадей в боковых треугольниках автоматически уменьшаются, чтобы помещаться внутри контура; общая площадь — немного крупнее и жирным.
+          Толщина дорожной одежды выводится числовым значением по центральной оси.
+          Геометрия и значения продолжают вычисляться по данным выбранной строки таблицы.
+          Сохранены applicationId ru.poperechnik.test228, localStorage poperechnik.sheet.v3 и постоянный debug signing key.
+          Проверки: патч, синтаксис JavaScript, Gradle clean assembleDebug, идентификатор приложения, версия и подпись APK, структура ZIP проекта.
+          Требуется визуальная проверка на физическом телефоне.
+          EOF
+          printf 'Поперечник 2.8.11 — тестовая сборка. APK, полный Android-проект и отчёт находятся в этой папке. Основа — 2.8.10; рабочая ветка consolidated-2.6.0; main не изменялась.\n' > "$D/README.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.11-test-build
+          path: |
+            versions/2.8.11/Poperechnik_2.8.11_TEST.apk
+            versions/2.8.11/Poperechnik_Android_project_v2.8.11_TEST.zip
+            versions/2.8.11/BUILD_REPORT_RU.txt
+            versions/2.8.11/README.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit generated version files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git fetch origin consolidated-2.6.0
+            git reset --soft origin/consolidated-2.6.0
+            git add versions/2.8.11/Poperechnik_2.8.11_TEST.apk versions/2.8.11/Poperechnik_Android_project_v2.8.11_TEST.zip versions/2.8.11/BUILD_REPORT_RU.txt versions/2.8.11/README.txt
+            if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
+            git commit -m "Build Poperechnik 2.8.11 test APK"
+            if git push origin HEAD:consolidated-2.6.0; then exit 0; fi
+            sleep 3
+          done
+          exit 1
