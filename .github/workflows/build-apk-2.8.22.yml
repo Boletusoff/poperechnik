@@ -35,7 +35,7 @@ jobs:
           from pathlib import Path
           import re,sys
           root=Path(sys.argv[1]);h=(root/'app/src/main/assets/www/index.html').read_text();g=(root/'app/build.gradle').read_text();j=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text()
-          checks=["slopeRatioL=v('slopeL')","slopeRatioR=v('slopeR')","stroke-dasharray=\\"8 8\\"","--preview-sheet-width","--preview-sheet-height","nativePreviewScale","nativePreviewPan","profilePrevBtn","profileNextBtn","poperechnik.sheet.v3"]
+          checks=["slopeRatioL=v('slopeL')","slopeRatioR=v('slopeR')",'stroke-dasharray="8 8"',"--preview-sheet-width","--preview-sheet-height","nativePreviewScale","nativePreviewPan","profilePrevBtn","profileNextBtn","poperechnik.sheet.v3"]
           for x in checks: assert x in h, 'Missing HTML marker: '+x
           for x in ['versionCode 276','versionName "2.8.22"','applicationId "ru.poperechnik.test228"']: assert x in g, 'Missing Gradle marker: '+x
           for x in ['ScaleGestureDetector','GestureWebView','setPreviewOpen']: assert x in j, 'Missing Android gesture marker: '+x
