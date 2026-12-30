@@ -27,7 +27,7 @@ jobs:
           unzip -q versions/2.8.17/Poperechnik_Android_project_v2.8.17_TEST.zip -d "$RUNNER_TEMP/poperechnik"
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
-          python3 scripts/patch_2_8_17.py "$PROJECT_DIR"
+          python3 scripts/patch_2_8_18.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Verify source changes and JavaScript
         run: |
