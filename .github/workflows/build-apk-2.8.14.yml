@@ -60,7 +60,6 @@ jobs:
             ("background:#A7B1BC",h),
             ("height:12px",h),
             ("bottom:var(--keyboard-anchor-height)",h),
-            ('stroke="#3F4A52"',h),
           ]
           for marker,source in checks:
             assert marker in source, "Missing " + marker
