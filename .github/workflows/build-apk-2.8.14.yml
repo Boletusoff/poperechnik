@@ -4,7 +4,7 @@ on:
     branches: [consolidated-2.6.0]
     paths:
       - ".github/workflows/build-apk-2.8.14.yml"
-      - "scripts/patch_2_8_13.py"
+      - "scripts/patch_2_8_14.py"
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
           PROJECT_DIR="$(find "$RUNNER_TEMP/poperechnik" -type f -name settings.gradle -printf '%h\n' -quit)"
           test -s "$PROJECT_DIR/app/src/main/assets/www/index.html"
           python3 -m pip install --break-system-packages pillow numpy
-          python3 scripts/patch_2_8_13.py "$PROJECT_DIR"
+          python3 scripts/patch_2_8_14.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Verify source changes and JavaScript
         run: |
