@@ -25,7 +25,7 @@ jobs:
       - name: Checkout tested release-candidate branch
         uses: actions/checkout@v4
         with:
-          ref: \${{ inputs.source_branch }}
+          ref: ${{ inputs.source_branch }}
           persist-credentials: true
 
       - name: Set up Java 17
@@ -85,23 +85,23 @@ jobs:
       - name: Decode and validate the private release keystore
         id: signing
         env:
-          POPERECHNIK_KEY_ALIAS: \${{ secrets.POPERECHNIK_KEY_ALIAS }}
-          POPERECHNIK_KEY_PASSWORD: \${{ secrets.POPERECHNIK_KEY_PASSWORD }}
-          POPERECHNIK_KEYSTORE_BASE64: \${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
-          POPERECHNIK_STORE_PASSWORD: \${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_KEYSTORE_BASE64: ${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
           set +x
           for name in POPERECHNIK_KEY_ALIAS POPERECHNIK_KEY_PASSWORD POPERECHNIK_KEYSTORE_BASE64 POPERECHNIK_STORE_PASSWORD; do
-            if [ -z "\${!name:-}" ]; then
+            if [ -z "${!name:-}" ]; then
               echo "::error::Required release signing secret is missing or empty: $name"
               exit 1
             fi
           done
           KEY_DIR="$(mktemp -d "$RUNNER_TEMP/poperechnik-release-key.XXXXXX")"
           KEYSTORE="$KEY_DIR/poperechnik-release.jks"
-          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\\r\\n ' | base64 --decode > "$KEYSTORE"
+          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           if ! keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null 2>&1; then
             echo "::error::Release keystore, store password, or alias validation failed"
@@ -114,9 +114,9 @@ jobs:
 
       - name: Build, sign and verify official APK
         env:
-          POPERECHNIK_KEY_ALIAS: \${{ secrets.POPERECHNIK_KEY_ALIAS }}
-          POPERECHNIK_KEY_PASSWORD: \${{ secrets.POPERECHNIK_KEY_PASSWORD }}
-          POPERECHNIK_STORE_PASSWORD: \${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -181,6 +181,6 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ -n "\${KEY_DIR:-}" ] && [ -d "$KEY_DIR" ]; then
+          if [ -n "${KEY_DIR:-}" ] && [ -d "$KEY_DIR" ]; then
             rm -rf "$KEY_DIR"
           fi
