@@ -1,7 +1,7 @@
 name: Build Poperechnik 2.8.28 zero-width slope fix
 on:
   push:
-    branches: [slope-zero-width-fix-2.8.28]
+    branches: [slope-zero-width-fix-2.8.27]
     paths:
       - ".github/workflows/build-apk-2.8.28.yml"
       - "scripts/patch_2_8_28.py"
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: slope-zero-width-fix-2.8.28
+          ref: slope-zero-width-fix-2.8.27
       - name: Restore exact 2.8.24 project and apply isolated geometry correction
         run: |
           set -euo pipefail
@@ -148,12 +148,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+users.noreply.github.com"
           for i in 1 2 3 4 5; do
-            git fetch origin slope-zero-width-fix-2.8.28
-            git reset --hard origin/slope-zero-width-fix-2.8.28
+            git fetch origin slope-zero-width-fix-2.8.27
+            git reset --hard origin/slope-zero-width-fix-2.8.27
             git add versions/2.8.28/Poperechnik_2.8.28_TEST.apk versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip versions/2.8.28/BUILD_REPORT_RU.txt versions/2.8.28/README.txt
             if git diff --cached --quiet; then echo "Version files are already current"; exit 0; fi
             git commit -m "Build Poperechnik 2.8.28 zero-width slope fix"
-            if git push origin HEAD:slope-zero-width-fix-2.8.28; then exit 0; fi
+            if git push origin HEAD:slope-zero-width-fix-2.8.27; then exit 0; fi
             sleep 3
           done
           exit 1
