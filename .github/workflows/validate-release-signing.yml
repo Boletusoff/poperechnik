@@ -1,0 +1,55 @@
+name: Validate Poperechnik release signing secrets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-release-signing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Validate release keystore and both passwords without exposing secrets
+        env:
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_KEYSTORE_BASE64: ${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          for name in POPERECHNIK_KEY_ALIAS POPERECHNIK_KEY_PASSWORD POPERECHNIK_KEYSTORE_BASE64 POPERECHNIK_STORE_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required repository secret is missing or empty: $name"
+              exit 1
+            fi
+          done
+          TMP_DIR="$(mktemp -d "$RUNNER_TEMP/poperechnik-release-key.XXXXXX")"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          KEYSTORE="$TMP_DIR/release-keystore"
+          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE" || { echo "::error::Decoded keystore is empty"; exit 1; }
+          if ! keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore, store password, or key alias is invalid"
+            exit 1
+          fi
+          echo "PASS: keystore opens and the configured alias exists."
+          mkdir -p "$TMP_DIR/jar"
+          printf 'Poperechnik release signing validation\n' > "$TMP_DIR/jar/check.txt"
+          jar --create --file "$TMP_DIR/unsigned.jar" -C "$TMP_DIR/jar" check.txt
+          if ! jarsigner -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -keypass "$POPERECHNIK_KEY_PASSWORD" -signedjar "$TMP_DIR/signed.jar" "$TMP_DIR/unsigned.jar" "$POPERECHNIK_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Private-key password is invalid or the selected alias is not a signing key"
+            exit 1
+          fi
+          jarsigner -verify "$TMP_DIR/signed.jar" >/dev/null
+          echo "PASS: private-key password works and a test signature verifies."
+          echo "PASS: all four release-signing secrets are internally consistent."
