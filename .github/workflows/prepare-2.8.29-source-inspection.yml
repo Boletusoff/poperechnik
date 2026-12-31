@@ -1,0 +1,42 @@
+name: Prepare Poperechnik 2.8.29 source inspection
+on:
+  push:
+    branches: [patch-2.8.29-development]
+    paths:
+      - ".github/workflows/prepare-2.8.29-source-inspection.yml"
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and expose the exact 2.8.28 project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/source"
+          HTML="$(find "$RUNNER_TEMP/source" -type f -path '*/app/src/main/assets/www/index.html' -print -quit)"
+          GRADLE="$(find "$RUNNER_TEMP/source" -type f -path '*/app/build.gradle' -print -quit)"
+          test -s "$HTML"
+          test -s "$GRADLE"
+          grep -q "VERSION='2.8.28'" "$HTML"
+          grep -q 'versionCode 282' "$GRADLE"
+          grep -q 'applicationId "ru.poperechnik.test228"' "$GRADLE"
+          echo "Verified source archive: $ARCHIVE"
+          echo "HTML bytes: $(wc -c < "$HTML")"
+          echo "Gradle file: $GRADLE"
+      - name: Upload source archive and extracted project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.28-source-inspection
+          path: |
+            versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip
+            ${{ runner.temp }}/source/
+          if-no-files-found: error
+          retention-days: 7
