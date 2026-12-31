@@ -96,7 +96,6 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: poperechnik-debug-keystore-v1
-          id: signing-key-cache
       - name: Require cached 2.8.27 signing key and verify baseline APK
         run: |
           set -euo pipefail
@@ -115,7 +114,7 @@ jobs:
           EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
           ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
           test "$EXPECTED" = "$ACTUAL"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='281' versionName='2.8.28'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='282' versionName='2.8.28'"
       - name: Package version files
         run: |
           set -euo pipefail
