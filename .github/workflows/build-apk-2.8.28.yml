@@ -113,8 +113,12 @@ jobs:
           test -s "$APK"
           EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | awk '{print toupper($1)}')"
           ACTUAL="$(keytool -printcert -jarfile "$APK" | awk '/SHA256:/{gsub(":","",$2);print toupper($2);exit}')"
-          test "$EXPECTED" = "$ACTUAL"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.poperechnik.test228' versionCode='282' versionName='2.8.28'"
+          echo "EXPECTED_SIGNING_SHA256=$EXPECTED"
+          echo "ACTUAL_APK_SIGNING_SHA256=$ACTUAL"
+          test "$EXPECTED" = "$ACTUAL" || { echo "ERROR: APK signing certificate differs from cached 2.8.27 key"; exit 1; }
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | head -n 1
+          echo "$BADGING" | grep -F "package: name='ru.poperechnik.test228' versionCode='282' versionName='2.8.28'" || { echo "ERROR: APK package/version metadata mismatch"; exit 1; }
       - name: Package version files
         run: |
           set -euo pipefail
