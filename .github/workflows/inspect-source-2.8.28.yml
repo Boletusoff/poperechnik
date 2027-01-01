@@ -1,0 +1,48 @@
+name: Inspect original 2.8.28 source archive
+
+on:
+  push:
+    branches:
+      - restore-source-2.8.28
+    paths:
+      - .github/workflows/inspect-source-2.8.28.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact source archive from official candidate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source-check
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/Boletusoff/poperechnik/official-release-candidate-2.8.28/versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip" \
+            -o source-check/Poperechnik_Android_project_v2.8.28_TEST.zip
+          test -s source-check/Poperechnik_Android_project_v2.8.28_TEST.zip
+          sha256sum source-check/Poperechnik_Android_project_v2.8.28_TEST.zip | tee source-check/SHA256.txt
+          unzip -t source-check/Poperechnik_Android_project_v2.8.28_TEST.zip
+          unzip -l source-check/Poperechnik_Android_project_v2.8.28_TEST.zip > source-check/ARCHIVE_CONTENTS.txt
+          mkdir source-check/unpacked
+          unzip -q source-check/Poperechnik_Android_project_v2.8.28_TEST.zip -d source-check/unpacked
+          {
+            echo "## ZIP integrity"
+            echo "Archive downloaded from official-release-candidate-2.8.28."
+            echo
+            echo "## Key project files"
+            find source-check/unpacked -type f \\( -name settings.gradle -o -name settings.gradle.kts -o -name build.gradle -o -name build.gradle.kts -o -name gradlew -o -name README.txt -o -name BUILD_REPORT_RU.txt -o -name index.html \\) -printf '%P (%s bytes)\\n' | sort
+            echo
+            echo "## Version markers"
+            grep -R -n -E '2\\.8\\.28|282|ru\\.poperechnik\\.test228|boletusoff\\.poperechnik|poperechnik\\.sheet\\.v3' source-check/unpacked --include='*.gradle' --include='*.txt' --include='*.json' --include='*.js' --include='*.html' | head -250 || true
+          } > source-check/INSPECTION_REPORT.txt
+          rm -rf source-check/unpacked
+      - name: Upload original archive and inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-source-2.8.28-verified
+          path: source-check/
+          if-no-files-found: error
+          retention-days: 14
