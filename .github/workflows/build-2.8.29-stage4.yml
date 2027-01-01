@@ -1,0 +1,142 @@
+name: Build Poperechnik 2.8.29 stage 4
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - patch-2.8.29-development
+    paths:
+      - 'stage4/Poperechnik_2.8.29_stage4_csv_txt_import_source.zip'
+      - '.github/workflows/build-2.8.29-stage4.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poperechnik-2-8-29-stage4
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout isolated development branch
+        uses: actions/checkout@v4
+        with:
+          ref: patch-2.8.29-development
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extract and validate stage 4 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="stage4/Poperechnik_2.8.29_stage4_csv_txt_import_source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik-stage4"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik-stage4"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik-stage4" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re,sys
+          root=Path(sys.argv[1])
+          gp=root/'app/build.gradle'
+          s=gp.read_text(encoding='utf-8')
+          assert re.search(r'applicationId\\s+["\\']boletusoff\\.poperechnik["\\']',s), 'Wrong applicationId'
+          assert re.search(r'versionCode\\s+283\\b',s), 'Wrong versionCode'
+          assert re.search(r'versionName\\s+["\\']2\\.8\\.29["\\']',s), 'Wrong versionName'
+          html=(root/'app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          assert 'poperechnik.sheet.v3' in html, 'Storage key missing'
+          assert 'onTextFilePicked' in html, 'CSV/TXT import handler missing'
+          assert 'onXlsxPicked' in html, 'XLSX import handler missing'
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
+          assert scripts, 'No inline JavaScript found'
+          Path('/tmp/poperechnik-stage4-check.js').write_text('\\n;\\n'.join(scripts),encoding='utf-8')
+          java=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text(encoding='utf-8')
+          assert 'OPEN_TEXT_IMPORT' in java and 'readTextFile' in java and 'readXlsx' in java
+          print('PASS: stage 4 package/version, import handlers and storage key validated.')
+          PY
+          node --check /tmp/poperechnik-stage4-check.js
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Decode and validate permanent release keystore
+        env:
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_KEYSTORE_BASE64: ${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          for name in POPERECHNIK_KEY_ALIAS POPERECHNIK_KEY_PASSWORD POPERECHNIK_KEYSTORE_BASE64 POPERECHNIK_STORE_PASSWORD; do
+            test -n "${!name:-}" || { echo "::error::Missing required signing secret: $name"; exit 1; }
+          done
+          KEY_DIR="$(mktemp -d "$RUNNER_TEMP/poperechnik-key.XXXXXX")"
+          KEYSTORE="$KEY_DIR/release.jks"
+          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\\r\\n ' | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null
+          echo "KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
+          echo "KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+
+      - name: Build and verify signed APK
+        env:
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          trap 'rm -rf "$KEY_DIR"' EXIT
+          cd "$PROJECT_DIR"
+          export RELEASE_STORE_FILE="$KEYSTORE"
+          export RELEASE_STORE_PASSWORD="$POPERECHNIK_STORE_PASSWORD"
+          export RELEASE_KEY_ALIAS="$POPERECHNIK_KEY_ALIAS"
+          export RELEASE_KEY_PASSWORD="$POPERECHNIK_KEY_PASSWORD"
+          gradle --no-daemon clean assembleRelease
+          APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"
+          KEY_SHA="$(keytool -exportcert -alias "$POPERECHNIK_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" | sha256sum | awk '{print toupper($1)}')"
+          APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2);exit}' "$RUNNER_TEMP/apksigner.txt")"
+          test -n "$APK_SHA" && test "$KEY_SHA" = "$APK_SHA"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='boletusoff.poperechnik' versionCode='283' versionName='2.8.29'"
+          if echo "$BADGING" | grep -q 'application-debuggable'; then exit 1; fi
+          echo "PASS: stage 4 APK signed with the configured permanent release key."
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.29-STAGE4-APK
+          path: ${{ runner.temp }}/poperechnik-stage4/**/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${KEY_DIR:-}" ] && [ -d "$KEY_DIR" ]; then rm -rf "$KEY_DIR"; fi
