@@ -78,6 +78,14 @@ jobs:
           node --check /tmp/poperechnik-stage4-check.js
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Export validated source archive for development
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.29-source-transfer
+          path: Poperechnik_2.8.29_stage4_csv_txt_import_source.zip
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Decode and validate permanent release keystore
         env:
           POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
