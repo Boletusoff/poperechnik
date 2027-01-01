@@ -1,0 +1,58 @@
+name: Inspect Poperechnik 2.8.31 work source
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - '.github/workflows/inspect-2.8.31-work.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: work
+      - name: Extract and validate source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="Poperechnik_2.8.31_GOST_RowHeight_REBUILT.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p "$RUNNER_TEMP/popo"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/popo"
+          ROOT="$(find "$RUNNER_TEMP/popo" -name settings.gradle -type f -print -quit | xargs -r dirname)"
+          test -n "$ROOT"
+          test -s "$ROOT/app/src/main/assets/www/index.html"
+          echo "PROJECT_ROOT=$ROOT"
+          python3 - "$ROOT" "$RUNNER_TEMP/source-report.txt" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1]); out=Path(sys.argv[2])
+          html=root/"app/src/main/assets/www/index.html"
+          s=html.read_text(encoding="utf-8")
+          lines=s.splitlines()
+          keys=["context","formatting","rowHeight","row-height","fontSize","fontFamily","align","multiplier","keyboard","import","csv","txt","header","poperechnik"]
+          report=[f"ROOT={root}",f"HTML={html}",f"HTML_BYTES={len(s.encode())}"]
+          for key in keys:
+            hits=[(i+1,line[:320]) for i,line in enumerate(lines) if key.lower() in line.lower()]
+            report += [f"\n## {key} ({len(hits)} hits)"] + [f"{n}: {line}" for n,line in hits[:35]]
+          for p in root.rglob("build.gradle"):
+            report += [f"\n## BUILD {p}",p.read_text(encoding="utf-8")[:5000]]
+          out.write_text("\n".join(report),encoding="utf-8")
+          print("\n".join(report[:80]))
+          PY
+      - name: Upload source and inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.31-work-source-review
+          path: |
+            ${{ runner.temp }}/popo/
+            ${{ runner.temp }}/source-report.txt
+          if-no-files-found: error
+          retention-days: 7
