@@ -48,8 +48,8 @@ jobs:
           root=Path(sys.argv[1])
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
           assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',gradle)
-          assert re.search(r'versionCode\s+284\b',gradle)
-          assert re.search(r'versionName\s+["\']2\.8\.30["\']',gradle)
+          assert re.search(r'versionCode\\s+285\\b',gradle)
+          assert re.search(r'versionName\s+["\']2\\.8\\.31["\']',gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           assert "gost_type_b.ttf" in html
           assert (root/"app/src/main/assets/www/gost_type_b.ttf").is_file()
