@@ -6,6 +6,7 @@ on:
     branches: [patch-2.8.29-development]
     paths:
       - 'Poperechnik_2.8.30_working_source_updated.zip'
+      - 'versions/Poperechnik_2.8.30_working_source_updated.zip'
       - '.github/workflows/build-2.8.30.yml'
 
 permissions:
@@ -32,9 +33,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -t Poperechnik_2.8.30_working_source_updated.zip
+          ZIP="Poperechnik_2.8.30_working_source_updated.zip"
+          if [ ! -f "$ZIP" ] && [ -f "versions/$ZIP" ]; then ZIP="versions/$ZIP"; fi
+          test -f "$ZIP"
+          echo "Using source archive: $ZIP"
+          unzip -t "$ZIP"
           mkdir -p "$RUNNER_TEMP/popo"
-          unzip -q Poperechnik_2.8.30_working_source_updated.zip -d "$RUNNER_TEMP/popo"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/popo"
           PROJECT_DIR="$(find "$RUNNER_TEMP/popo" -name settings.gradle -type f -print -quit | xargs -r dirname)"
           test -n "$PROJECT_DIR"
           python3 - "$PROJECT_DIR" <<'PY'
