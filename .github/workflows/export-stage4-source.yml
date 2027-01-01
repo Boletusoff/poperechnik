@@ -1,0 +1,35 @@
+name: Export stage 4 source archive
+on:
+  push:
+    branches:
+      - patch-2.8.29-development
+    paths:
+      - '.github/workflows/export-stage4-source.yml'
+permissions:
+  contents: read
+  actions: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: patch-2.8.29-development
+      - name: Validate and repack source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Poperechnik_2.8.29_stage4_csv_txt_import_source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/source"
+          test -n "$(find "$RUNNER_TEMP/source" -type f -name settings.gradle -print -quit)"
+          cd "$RUNNER_TEMP"
+          zip -qr poperechnik-stage4-source.zip source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.29-source-transfer
+          path: ${{ runner.temp }}/poperechnik-stage4-source.zip
+          if-no-files-found: error
+          retention-days: 3
