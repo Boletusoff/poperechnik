@@ -29,7 +29,7 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Install image processing dependency
-        run: python3 -m pip install --user pillow
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
       - name: Extract and apply 2.8.33 changes
         shell: bash
         run: |
