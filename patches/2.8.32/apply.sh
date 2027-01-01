@@ -62,3 +62,5 @@ s,n=re.subn(r"versionName\s+['\\\"]2\.8\.31['\\\"]","versionName '2.8.32'",s,cou
 if n!=1: raise SystemExit('versionName 2.8.31 not found exactly once')
 p.write_text(s,encoding="utf-8")
 PY
+
+# Trigger the 2.8.32 build workflow.
