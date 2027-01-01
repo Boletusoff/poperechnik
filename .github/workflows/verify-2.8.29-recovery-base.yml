@@ -37,24 +37,41 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Validate recovered source identity and JavaScript
+      - name: Recover and prepare exact 2.8.28 tested source as 2.8.29
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          ARCHIVE="$RUNNER_TEMP/Poperechnik_Android_project_v2.8.28_TEST.zip"
+          SOURCE_URL="https://raw.githubusercontent.com/Boletusoff/poperechnik/official-release-candidate-2.8.28/versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip"
+          curl --fail --location --retry 3 "$SOURCE_URL" -o "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/poperechnik-source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/poperechnik-source"
+          SETTINGS="$(find "$RUNNER_TEMP/poperechnik-source" -type f -name settings.gradle -print -quit)"
+          test -n "$SETTINGS"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
-          import re
-          gradle=Path("app/build.gradle").read_text(encoding="utf-8")
-          html=Path("app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          assert 'applicationId "boletusoff.poperechnik"' in gradle
-          assert 'versionCode 283' in gradle and 'versionName "2.8.29"' in gradle
-          assert "poperechnik.sheet.v3" in html
+          import re,sys
+          root=Path(sys.argv[1])
+          gp=root/'app/build.gradle'
+          s=gp.read_text(encoding='utf-8')
+          s,n=re.subn(r'applicationId\s+["\']ru\.poperechnik\.test228["\']', 'applicationId "boletusoff.poperechnik"', s)
+          assert n==1, 'Expected exactly one original test applicationId'
+          s,n=re.subn(r'versionCode\s+282\b', 'versionCode 283', s)
+          assert n==1, 'Expected exactly one original versionCode 282'
+          s,n=re.subn(r'versionName\s+["\']2\.8\.28["\']', 'versionName "2.8.29"', s)
+          assert n==1, 'Expected exactly one original versionName 2.8.28'
+          gp.write_text(s,encoding='utf-8')
+          html=(root/'app/src/main/assets/www/index.html').read_text(encoding='utf-8')
+          assert 'poperechnik.sheet.v3' in html
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
           assert scripts
-          Path("/tmp/poperechnik-check.js").write_text("\n;\n".join(scripts),encoding="utf-8")
-          print("PASS: package ID, version metadata and persistent storage key.")
+          Path('/tmp/poperechnik-check.js').write_text('\n;\n'.join(scripts),encoding='utf-8')
+          print('PASS: recovered tested source; package ID and version upgraded.')
           PY
           node --check /tmp/poperechnik-check.js
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Decode and validate the permanent release keystore
         env:
@@ -88,12 +105,13 @@ jobs:
           set -euo pipefail
           set +x
           trap 'rm -rf "$KEY_DIR"' EXIT
+          cd "$PROJECT_DIR"
           export RELEASE_STORE_FILE="$KEYSTORE"
           export RELEASE_STORE_PASSWORD="$POPERECHNIK_STORE_PASSWORD"
           export RELEASE_KEY_ALIAS="$POPERECHNIK_KEY_ALIAS"
           export RELEASE_KEY_PASSWORD="$POPERECHNIK_KEY_PASSWORD"
           gradle --no-daemon clean assembleRelease
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"
           KEY_SHA="$(keytool -exportcert -alias "$POPERECHNIK_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" | sha256sum | awk '{print toupper($1)}')"
@@ -104,12 +122,12 @@ jobs:
           echo "$BADGING" | grep -F "package: name='boletusoff.poperechnik' versionCode='283' versionName='2.8.29'"
           if echo "$BADGING" | grep -q 'application-debuggable'; then exit 1; fi
           echo "PASS: recovery-base APK signed with the configured permanent key."
-      
+
       - name: Upload internal recovery-base verification artifact
         uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.8.29-RECOVERY-BASE-INTERNAL
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ runner.temp }}/poperechnik-source/**/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
 
