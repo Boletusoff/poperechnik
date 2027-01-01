@@ -2,6 +2,11 @@ name: Verify Poperechnik 2.8.29 recovered base
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - patch-2.8.29-development
+    paths:
+      - '.github/workflows/verify-2.8.29-recovery-base.yml'
 
 permissions:
   contents: read
