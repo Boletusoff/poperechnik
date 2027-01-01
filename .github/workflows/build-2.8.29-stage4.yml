@@ -93,7 +93,7 @@ jobs:
           done
           KEY_DIR="$(mktemp -d "$RUNNER_TEMP/poperechnik-key.XXXXXX")"
           KEYSTORE="$KEY_DIR/release.jks"
-          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\\r\n ' | base64 --decode > "$KEYSTORE"
+          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null
           echo "KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
