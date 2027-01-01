@@ -61,16 +61,16 @@ jobs:
           root=Path(sys.argv[1])
           gp=root/'app/build.gradle'
           s=gp.read_text(encoding='utf-8')
-          assert re.search(r'applicationId\\s+["\\']boletusoff\\.poperechnik["\\']',s), 'Wrong applicationId'
-          assert re.search(r'versionCode\\s+283\\b',s), 'Wrong versionCode'
-          assert re.search(r'versionName\\s+["\\']2\\.8\\.29["\\']',s), 'Wrong versionName'
+          assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',s), 'Wrong applicationId'
+          assert re.search(r'versionCode\s+283\b',s), 'Wrong versionCode'
+          assert re.search(r'versionName\s+["\']2\.8\.29["\']',s), 'Wrong versionName'
           html=(root/'app/src/main/assets/www/index.html').read_text(encoding='utf-8')
           assert 'poperechnik.sheet.v3' in html, 'Storage key missing'
           assert 'onTextFilePicked' in html, 'CSV/TXT import handler missing'
           assert 'onXlsxPicked' in html, 'XLSX import handler missing'
           scripts=re.findall(r'<script[^>]*>(.*?)</script>',html,re.S)
           assert scripts, 'No inline JavaScript found'
-          Path('/tmp/poperechnik-stage4-check.js').write_text('\\n;\\n'.join(scripts),encoding='utf-8')
+          Path('/tmp/poperechnik-stage4-check.js').write_text('\n;\n'.join(scripts),encoding='utf-8')
           java=(root/'app/src/main/java/ru/poperechnik/app/MainActivity.java').read_text(encoding='utf-8')
           assert 'OPEN_TEXT_IMPORT' in java and 'readTextFile' in java and 'readXlsx' in java
           print('PASS: stage 4 package/version, import handlers and storage key validated.')
@@ -93,7 +93,7 @@ jobs:
           done
           KEY_DIR="$(mktemp -d "$RUNNER_TEMP/poperechnik-key.XXXXXX")"
           KEYSTORE="$KEY_DIR/release.jks"
-          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\\r\\n ' | base64 --decode > "$KEYSTORE"
+          printf '%s' "$POPERECHNIK_KEYSTORE_BASE64" | tr -d '\\r\n ' | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null
           echo "KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
