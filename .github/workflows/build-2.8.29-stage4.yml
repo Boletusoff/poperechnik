@@ -6,7 +6,7 @@ on:
     branches:
       - patch-2.8.29-development
     paths:
-      - 'stage4/Poperechnik_2.8.29_stage4_csv_txt_import_source.zip'
+      - 'Poperechnik_2.8.29_stage4_csv_txt_import_source.zip'
       - '.github/workflows/build-2.8.29-stage4.yml'
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="stage4/Poperechnik_2.8.29_stage4_csv_txt_import_source.zip"
+          ARCHIVE="Poperechnik_2.8.29_stage4_csv_txt_import_source.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p "$RUNNER_TEMP/poperechnik-stage4"
