@@ -72,6 +72,7 @@ css=r'''
 #profilePreviewClose svg{width:25px!important;height:25px!important;display:block;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;}
 #pinToolbar svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 #pinToolbar[aria-pressed="false"] svg{transform:rotate(45deg);transform-origin:center;}
+#topbar .export-menu-wrap{width:32px!important;height:34px!important;display:flex!important;align-items:center!important;justify-content:center!important;}#topbar .export-menu-wrap>#exportMenuToggle{width:32px!important;min-width:32px!important;height:34px!important;padding:3px 2px!important;margin:0!important;}
 .row-height-values{display:grid;grid-template-columns:24px minmax(0,1fr) 24px;align-items:center;gap:8px;margin:2px 0 4px;text-align:center;font-size:13px;font-weight:700;color:#526976;}
 .row-height-values output{font-size:18px;color:#17384b;}
 .row-height-slider{display:block!important;width:100%!important;height:24px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;appearance:none;-webkit-appearance:none;accent-color:#278F9B;}.row-height-slider::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:#d7e1e7;}.row-height-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border:2px solid #fff;border-radius:50%;background:#278F9B;box-shadow:0 0 0 1px #278F9B;}
