@@ -56,9 +56,9 @@ python3 - "$GRADLE" <<'PY'
 from pathlib import Path
 import re,sys
 p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
-s,n=re.subn(r'versionCode\\s+\\d+','versionCode 286',s,count=1)
+s,n=re.subn(r'versionCode\s+\d+','versionCode 286',s,count=1)
 if n!=1: raise SystemExit('versionCode not found exactly once')
-s,n=re.subn(r"versionName\\s+['\\\"]2\\.8\\.31['\\\"]","versionName '2.8.32'",s,count=1)
+s,n=re.subn(r"versionName\s+['\\\"]2\.8\.31['\\\"]","versionName '2.8.32'",s,count=1)
 if n!=1: raise SystemExit('versionName 2.8.31 not found exactly once')
 p.write_text(s,encoding="utf-8")
 PY
