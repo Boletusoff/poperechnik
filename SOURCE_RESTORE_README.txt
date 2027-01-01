@@ -1,0 +1,1 @@
+Isolated source archive recovery branch. The workflow in .github/workflows/inspect-source-2.8.28.yml downloads and validates the original 2.8.28 test source ZIP; no official release branch or signing configuration is modified.
