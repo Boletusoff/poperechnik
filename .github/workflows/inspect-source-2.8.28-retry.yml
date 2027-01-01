@@ -1,0 +1,59 @@
+name: Inspect original 2.8.28 source archive (retry)
+
+on:
+  push:
+    branches:
+      - restore-source-2.8.28
+    paths:
+      - .github/workflows/inspect-source-2.8.28-retry.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-and-inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and validate original archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source-check/unpacked
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/Boletusoff/poperechnik/official-release-candidate-2.8.28/versions/2.8.28/Poperechnik_Android_project_v2.8.28_TEST.zip" -o source-check/Poperechnik_Android_project_v2.8.28_TEST.zip
+          sha256sum source-check/Poperechnik_Android_project_v2.8.28_TEST.zip > source-check/SHA256.txt
+          unzip -tq source-check/Poperechnik_Android_project_v2.8.28_TEST.zip
+          unzip -q source-check/Poperechnik_Android_project_v2.8.28_TEST.zip -d source-check/unpacked
+          unzip -l source-check/Poperechnik_Android_project_v2.8.28_TEST.zip > source-check/ARCHIVE_CONTENTS.txt
+          python3 - <<'PY'
+          import os
+          root = "source-check/unpacked"
+          names = {"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "gradlew", "README.txt", "README_RU.txt", "README_RU_2.6.2_backup.txt", "BUILD_REPORT_RU.txt", "index.html", "MainActivity.java"}
+          with open("source-check/INSPECTION_REPORT.txt", "w", encoding="utf-8") as out:
+              for base, dirs, files in os.walk(root):
+                  dirs[:] = [d for d in dirs if not d.startswith("build-") and d not in {".gradle", "build"}]
+                  for name in files:
+                      if name in names or name.endswith("BUILD_REPORT_RU.txt"):
+                          path = os.path.join(base, name)
+                          out.write(f"{os.path.relpath(path, root)} ({os.path.getsize(path)} bytes)\\n")
+              out.write("\\n--- Version markers ---\\n")
+              for base, dirs, files in os.walk(root):
+                  dirs[:] = [d for d in dirs if not d.startswith("build-") and d not in {".gradle", "build"}]
+                  for name in files:
+                      if name.endswith((".gradle", ".txt", ".json", ".js", ".html")):
+                          path = os.path.join(base, name)
+                          try:
+                              data = open(path, encoding="utf-8", errors="ignore").read()
+                          except OSError:
+                              continue
+                          for i, line in enumerate(data.splitlines(), 1):
+                              if any(x in line for x in ("2.8.28", "282", "ru.poperechnik.test228", "boletusoff.poperechnik", "poperechnik.sheet.v3")):
+                                  out.write(f"{os.path.relpath(path, root)}:{i}: {line[:500]}\\n")
+          PY
+          rm -rf source-check/unpacked
+      - name: Upload source archive and inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-source-2.8.28-verified
+          path: source-check/
+          if-no-files-found: error
+          retention-days: 14
