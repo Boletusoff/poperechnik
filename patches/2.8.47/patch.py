@@ -64,8 +64,8 @@ assert oldj in j; j=j.replace(oldj,newj,1)
 header=root/'app/src/main/assets/www/header-poperechnik-silver.png'; orig=Image.open(header).convert('RGBA')
 # Preserve a clean alpha mask of the original title before the temporary 2.8.47 banner is composed.
 mask=Image.new('L',orig.size,0); source=orig.load(); target=mask.load()
-for yy in range(90,310):
- for xx in range(120,1190):
+for yy in range(110,290):
+ for xx in range(140,1160):
   rr,gg,bb,aa=source[xx,yy]
   if aa>0 and 165<=rr<=245 and 3<=gg-rr<=9 and 5<=bb-gg<=12: target[xx,yy]=255
 mask.save(root/'app/src/main/assets/www/header-title-mask.png',optimize=True)
