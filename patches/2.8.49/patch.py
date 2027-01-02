@@ -12,7 +12,7 @@ s = html.read_text(encoding='utf-8')
 g = gradle.read_text(encoding='utf-8')
 m = manifest.read_text(encoding='utf-8')
 assert "VERSION='2.8.48'" in s
-assert re.search(r'versionCode\\s+302\\b', g) and 'versionName "2.8.48"' in g
+assert re.search(r'versionCode\s+302\b', g) and 'versionName "2.8.48"' in g
 
 def once(old, new, label):
     global s
@@ -76,12 +76,12 @@ assert m.count('android:name=".MainActivity"') == 1
 if 'android:screenOrientation="portrait"' not in m:
     m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
 s = s.replace("VERSION='2.8.48'", "VERSION='2.8.49'", 1)
-g = re.sub(r'versionCode\\s+302\\b', 'versionCode 303', g, count=1)
+g = re.sub(r'versionCode\s+302\b', 'versionCode 303', g, count=1)
 g = g.replace('versionName "2.8.48"', 'versionName "2.8.49"', 1)
 html.write_text(s, encoding='utf-8')
 gradle.write_text(g, encoding='utf-8')
 manifest.write_text(m, encoding='utf-8')
-assert "VERSION='2.8.49'" in s and 'versionName "2.8.49"' in g and re.search(r'versionCode\\s+303\\b', g)
+assert "VERSION='2.8.49'" in s and 'versionName "2.8.49"' in g and re.search(r'versionCode\s+303\b', g)
 assert 'profilePageNumber' in s and 'profilePageSlider' not in s
 assert 'function navigateProfileTo(number)' in s
 assert 'showKeyboard(el)' not in s[s.index("$('gridBody').addEventListener('focusin'"):s.index("let suppressNextCellClick")]
