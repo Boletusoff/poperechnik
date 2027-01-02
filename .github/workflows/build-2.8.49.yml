@@ -1,0 +1,134 @@
+name: Build Poperechnik 2.8.49
+on:
+  push:
+    branches: [work]
+    paths: ['patches/2.8.49/**', '.github/workflows/build-2.8.49.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: work
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install image processing dependency
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - name: Apply 2.8.49 patch chain and validate source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="Poperechnik_2.8.31_GOST_RowHeight_REBUILT.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p "$RUNNER_TEMP/popo"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/popo"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/popo" -name settings.gradle -type f -print -quit | xargs -r dirname)"
+          test -n "$PROJECT_DIR"
+          bash patches/2.8.49/apply.sh "$PROJECT_DIR"
+          python3 - "$PROJECT_DIR" <<'PY'
+          from pathlib import Path
+          import re,sys
+          root=Path(sys.argv[1])
+          gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
+          assert re.search(r'versionCode\s+302\b',gradle)
+          assert 'versionName "2.8.49"' in gradle
+          html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          checks=[
+            "VERSION='2.8.49'",
+            "keyboardSizeControl",'data-size-step="-1"','data-size-step="1"',
+            "let multiTouchGridActive=false,multiTouchSelectionSnapshot=null","let lastCellTap=null",
+            "panRoom=profilePreviewZoom>1.001?1:0",
+            "profileSheetMeta={number:target+1,total:rows.length}",
+            "overallDimY=geomBottom+overallOffset","profile-drawing-group","GOST Type B",
+            "function centerDrawingInFrame(svg)","const axisX=sx(0)","let out=txt(axisX,titleY",
+            "poperechnik.lastBatchPrintOrder.v1","grid-template-columns:repeat(6,minmax(0,1fr))",
+            "overflow-y:auto!important","setPreviewOpen(false)","appHeaderCredit","Sahajo Script","controls-hidden",
+            "window.nativePreviewSwipe=","if(!same){lastCellTap={key,at:now}"
+          ]
+          for item in checks: assert item in html, "missing expected feature: "+item
+          assert html.index("const axisX=sx(0)") < html.index("let out=txt(axisX,titleY")
+          assert "isCellInKeyboardZone" not in html
+          assert "profilePageSlider" not in html and "profilePageNumber" in html
+          assert (root/"app/src/main/assets/www/gost_type_b.ttf").is_file()
+          assert (root/"app/src/main/assets/www/fonts/SahajoScript_PERSONAL_USE_ONLY.woff2").is_file()
+          assert (root/"app/src/main/assets/www/header-title-mask.png").is_file()
+          assert (root/"app/src/main/assets/www/header-background-clean.png").is_file()
+          assert (root/"app/src/main/assets/www/header-title-white.png").is_file()
+          manifest=(root/"app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          assert 'android:screenOrientation="portrait"' in manifest
+          focus=html[html.index("$('gridBody').addEventListener('focusin'"):html.index("let suppressNextCellClick")]
+          assert "showKeyboard(" not in focus
+          assert html.count("function hideKeyboard()") == 1
+          scripts=re.findall(r"<script[^>]*>(.*?)</script>",html,re.S)
+          Path("/tmp/popo.js").write_text("\n;\n".join(scripts),encoding="utf-8")
+          PY
+          node --check /tmp/popo.js
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Decode release key
+        env:
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_KEYSTORE_BASE64: ${{ secrets.POPERECHNIK_KEYSTORE_BASE64 }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          for n in POPERECHNIK_KEY_ALIAS POPERECHNIK_KEY_PASSWORD POPERECHNIK_KEYSTORE_BASE64 POPERECHNIK_STORE_PASSWORD; do test -n "${!n:-}" || exit 1; done
+          KEY_DIR="$(mktemp -d "$RUNNER_TEMP/popo-key.XXXXXX")"
+          KEYSTORE="$KEY_DIR/release.jks"
+          printf "%s" "$POPERECHNIK_KEYSTORE_BASE64" | tr -d "\r\n " | base64 --decode > "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" -alias "$POPERECHNIK_KEY_ALIAS" >/dev/null
+          echo "KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
+          echo "KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+      - name: Build and verify signed APK
+        env:
+          POPERECHNIK_KEY_ALIAS: ${{ secrets.POPERECHNIK_KEY_ALIAS }}
+          POPERECHNIK_KEY_PASSWORD: ${{ secrets.POPERECHNIK_KEY_PASSWORD }}
+          POPERECHNIK_STORE_PASSWORD: ${{ secrets.POPERECHNIK_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          trap 'rm -rf "$KEY_DIR"' EXIT
+          cd "$PROJECT_DIR"
+          export RELEASE_STORE_FILE="$KEYSTORE" RELEASE_STORE_PASSWORD="$POPERECHNIK_STORE_PASSWORD" RELEASE_KEY_ALIAS="$POPERECHNIK_KEY_ALIAS" RELEASE_KEY_PASSWORD="$POPERECHNIK_KEY_PASSWORD"
+          gradle --no-daemon clean assembleRelease
+          APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"
+          KEY_SHA="$(keytool -exportcert -alias "$POPERECHNIK_KEY_ALIAS" -keystore "$KEYSTORE" -storepass "$POPERECHNIK_STORE_PASSWORD" | sha256sum | awk '{print toupper($1)}')"
+          APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2);exit}' "$RUNNER_TEMP/apksigner.txt")"
+          test -n "$APK_SHA" && test "$KEY_SHA" = "$APK_SHA"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+      - name: Package patched source
+        run: |
+          cd "$PROJECT_DIR/.."
+          zip -qr "$RUNNER_TEMP/Poperechnik_2.8.49_SOURCE.zip" "$(basename "$PROJECT_DIR")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.49-APK
+          path: ${{ runner.temp }}/popo/**/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poperechnik-2.8.49-SOURCE
+          path: ${{ runner.temp }}/Poperechnik_2.8.49_SOURCE.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean key
+        if: always()
+        run: 'if [ -n "${KEY_DIR:-}" ]; then rm -rf "$KEY_DIR"; fi'
