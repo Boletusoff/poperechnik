@@ -44,7 +44,7 @@ jobs:
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
           assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',gradle)
           assert re.search(r'versionCode\s+298\b',gradle)
-          assert re.search(r'          assert re.search(r'versionName\s+["\']2\.8\.44["\']',gradle)
+          assert re.search(r'versionName\s+["\']2\.8\.44["\']',gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=["VERSION='2.8.44'","keyboardSizeControl",'data-size-step="-1"','data-size-step="1"',
           "let multiTouchGridActive=false,multiTouchSelectionSnapshot=null","let lastCellTap=null",
@@ -104,7 +104,7 @@ jobs:
           APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2);exit}' "$RUNNER_TEMP/apksigner.txt")"
           test -n "$APK_SHA" && test "$KEY_SHA" = "$APK_SHA"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='boletusoff.poperechnik' versionCode='298' versionName='2.8.44'"
+          assert re.search(r'versionName\s+["\']2\.8\.44["\']',gradle)
       - name: Package patched source
         run: |
           cd "$PROJECT_DIR/.."
