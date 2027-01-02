@@ -7,7 +7,7 @@ s=html.read_text(encoding='utf-8')
 g=grad.read_text(encoding='utf-8')
 assert "VERSION='2.8.41'" in s
 assert re.search(r"versionCode\s+295\b",g)
-assert re.search(r"versionName\s+2\.8\.41",g)
+assert re.search(r'versionName\s+["\']2\.8\.41["\']',g)
 old="if(!drag.moved){paintSelection();return;}"
 new="if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();return;}"
 assert s.count(old)==1, "Expected single-tap fill-handle branch not found or ambiguous"
