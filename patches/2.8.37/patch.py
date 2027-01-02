@@ -8,8 +8,8 @@ html = html_path.read_text(encoding="utf-8")
 gradle = gradle_path.read_text(encoding="utf-8")
 
 assert "VERSION='2.8.35'" in html, "Expected exact 2.8.35 source"
-assert re.search(r"versionCode\\s+289\\b", gradle), "Expected versionCode 289"
-assert re.search(r"versionName\\s+[\"']2\\.8\\.35[\"']", gradle), "Expected versionName 2.8.35"
+assert re.search(r"versionCode\s+289\b", gradle), "Expected versionCode 289"
+assert re.search(r"versionName\s+[\"']2\.8\.35[\"']", gradle), "Expected versionName 2.8.35"
 assert (root / "app/src/main/assets/www/gost_type_b.ttf").is_file(), "Approved GOST Type B font is missing"
 assert 'id="memoryScreen"' in html and "key-symbol-svg" in html, "Keyboard markup differs from verified source"
 
@@ -97,8 +97,8 @@ body.kb-open{padding-bottom:0!important;}
 assert old_css in html, "Expected 2.8.35 CSS block not found; refusing broad replacement"
 html = html.replace(old_css, new_css, 1)
 
-gradle = re.sub(r"versionCode\\s+289\\b", "versionCode 291", gradle, count=1)
-gradle = re.sub(r"versionName\\s+[\"']2\\.8\\.35[\"']", 'versionName "2.8.37"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+289\b", "versionCode 291", gradle, count=1)
+gradle = re.sub(r"versionName\s+[\"']2\.8\.35[\"']", 'versionName "2.8.37"', gradle, count=1)
 html = html.replace("VERSION='2.8.35'", "VERSION='2.8.37'", 1)
 html_path.write_text(html, encoding="utf-8")
 gradle_path.write_text(gradle, encoding="utf-8")
