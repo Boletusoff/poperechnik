@@ -28,6 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Install Python image dependency
+        run: python3 -m pip install --user Pillow
       - name: Extract and apply patches 2.8.34–2.8.36
         shell: bash
         run: |
