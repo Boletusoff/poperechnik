@@ -8,8 +8,8 @@ s = html.read_text(encoding='utf-8')
 g = gradle.read_text(encoding='utf-8')
 
 assert "VERSION='2.8.42'" in s, 'Expected 2.8.42 HTML baseline'
-assert re.search(r'versionCode\\s+296\\b', g), 'Expected versionCode 296'
-assert re.search(r'versionName\\s+["\\']2\\.8\\.42["\\']', g), 'Expected versionName 2.8.42'
+assert re.search(r'versionCode\s+296\b', g), 'Expected versionCode 296'
+assert re.search(r'versionName\s+["\']2\.8\.42["\']', g), 'Expected versionName 2.8.42'
 
 old_outside = "document.addEventListener('click',e=>{if(!$('contextMenu').contains(e.target)&&!e.target.closest('#gridBody'))closeMenu();if(!$('rowContextMenu').contains(e.target)&&!e.target.closest('[data-row-head]'))closeRowMenu();});"
 new_outside = """document.addEventListener('pointerdown',e=>{if(!$('contextMenu').contains(e.target))closeMenu();if(!$('rowContextMenu').contains(e.target)&&!e.target.closest('[data-row-head]'))closeRowMenu();},{capture:true});
@@ -17,7 +17,7 @@ document.addEventListener('click',e=>{if(!$('contextMenu').contains(e.target))cl
 assert s.count(old_outside) == 1, 'Expected outside-menu handler not found or ambiguous'
 s = s.replace(old_outside, new_outside, 1)
 
-marker = "let lastCellTap=null;\\n$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r][data-c]');if(!el)return;"
+marker = "let lastCellTap=null;\n$('gridBody').addEventListener('click',e=>{const el=e.target.closest('input[data-r][data-c]');if(!el)return;"
 replacement = """function isCellInKeyboardZone(e){
  const kb=$('keyboard'),vh=window.innerHeight||document.documentElement.clientHeight||800;
  let top;
@@ -58,13 +58,13 @@ assert s.count(old_glyph) == 1, 'Expected final glyph-size rule not found or amb
 s = s.replace(old_glyph, new_glyph, 1)
 
 s = s.replace("VERSION='2.8.42'", "VERSION='2.8.43'", 1)
-g = re.sub(r'versionCode\\s+296\\b', 'versionCode 297', g, count=1)
-g = re.sub(r'versionName\\s+["\\']2\\.8\\.42["\\']', 'versionName "2.8.43"', g, count=1)
+g = re.sub(r'versionCode\s+296\b', 'versionCode 297', g, count=1)
+g = re.sub(r'versionName\s+["\']2\.8\.42["\']', 'versionName "2.8.43"', g, count=1)
 html.write_text(s, encoding='utf-8')
 gradle.write_text(g, encoding='utf-8')
 
 assert "VERSION='2.8.43'" in s
-assert re.search(r'versionCode\\s+297\\b', g)
+assert re.search(r'versionCode\s+297\b', g)
 assert 'versionName "2.8.43"' in g
 assert "document.addEventListener('pointerdown',e=>{if(!$('contextMenu').contains(e.target))closeMenu();" in s
 assert 'function isCellInKeyboardZone(e)' in s
