@@ -66,8 +66,8 @@ header=root/'app/src/main/assets/www/header-poperechnik-silver.png'; orig=Image.
 mask=Image.new('L',orig.size,0); source=orig.load(); target=mask.load()
 for yy in range(90,310):
  for xx in range(120,1190):
-  r,g,b,a=source[xx,yy]
-  if a>0 and 165<=r<=245 and 3<=g-r<=9 and 5<=b-g<=12: target[xx,yy]=255
+  rr,gg,bb,aa=source[xx,yy]
+  if aa>0 and 165<=rr<=245 and 3<=gg-rr<=9 and 5<=bb-gg<=12: target[xx,yy]=255
 mask.save(root/'app/src/main/assets/www/header-title-mask.png',optimize=True)
 word=orig.crop((149,97,1151,280)); W,H=2040,360
 banner=Image.new('RGBA',(W,H),(8,35,65,255)); px=banner.load()
