@@ -2,7 +2,7 @@ from pathlib import Path
 import re,sys
 root=Path(sys.argv[1]); hp=root/'app/src/main/assets/www/index.html'; gp=root/'app/build.gradle'
 s=hp.read_text(encoding='utf-8'); g=gp.read_text(encoding='utf-8')
-assert "VERSION='2.8.38'" in s and re.search(r'versionCode\s+292\b',g) and re.search(r'versionName\s+['"]2\.8\.38['"]',g)
+assert "VERSION='2.8.38'" in s and re.search(r'versionCode\s+292\b',g) and re.search(r"""versionName\s+['"]2\.8\.38['"]""",g)
 old="document.addEventListener('click',e=>{const panel=$('keyboardSizeControl');if(!panel||panel.hidden)return;if(e.target.closest?.('#keyboardSizeControl,.kb-hide'))return;closeKeyboardSizeControl();},true);"
 new="document.addEventListener('click',e=>{const panel=$('keyboardSizeControl');if(!panel||panel.hidden)return;if(e.target.closest?.('#keyboardSizeControl'))return;e.preventDefault();e.stopImmediatePropagation();},true);"
 assert old in s;s=s.replace(old,new,1)
@@ -40,7 +40,7 @@ css=r'''/* 2.8.39: narrowly scoped visual refinements and gesture ownership. */
 '''
 s=s.replace(marker,css+marker,1)
 s=s.replace('<button class="tool icon-tool" id="undo" aria-label="Отменить">↶</button><button class="tool icon-tool" id="redo" aria-label="Повторить">↷</button>','''<button class="tool icon-tool" id="undo" aria-label="Отменить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h9a7 7 0 1 1-7 7"/></svg></button><button class="tool icon-tool" id="redo" aria-label="Повторить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5h-9a7 7 0 1 0 7 7"/></svg></button>''',1)
-s=s.replace("VERSION='2.8.38'","VERSION='2.8.39'",1);g=re.sub(r'versionCode\s+292\b','versionCode 293',g,count=1);g=re.sub(r'versionName\s+['"]2\.8\.38['"]','versionName "2.8.39"',g,count=1)
+s=s.replace("VERSION='2.8.38'","VERSION='2.8.39'",1);g=re.sub(r'versionCode\s+292\b','versionCode 293',g,count=1);g=re.sub(r"""versionName\s+['"]2\.8\.38['"]""",'versionName "2.8.39"',g,count=1)
 hp.write_text(s,encoding='utf-8');gp.write_text(g,encoding='utf-8')
 assert "VERSION='2.8.39'" in s and 'keyboardSizePanelOwnsTarget' in s and 'appKeyboardSwipeStart' in s and 'blockedGridMultiTouch' in s and 'kb-hide-chevron' in s and '12.6px*var(--kb-scale,1)' in s and 'id="undo" aria-label="Отменить"><svg' in s
 print('2.8.39 patch applied')
