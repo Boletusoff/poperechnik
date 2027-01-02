@@ -28,6 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Install image processing dependency required by the 2.8.33 patch chain
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
       - name: Extract exact 2.8.35 source state and apply keyboard-only patch
         shell: bash
         run: |
