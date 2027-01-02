@@ -61,7 +61,15 @@ oldj='''                scaleDetector.onTouchEvent(e);boolean used=gestureActive
 newj='''                scaleDetector.onTouchEvent(e);boolean used=gestureActive;
                 gestureActive=false;cancelledWebTouch=false;'''
 assert oldj in j; j=j.replace(oldj,newj,1)
-header=root/'app/src/main/assets/www/header-poperechnik-silver.png'; orig=Image.open(header).convert('RGBA'); word=orig.crop((149,97,1151,280)); W,H=2040,360
+header=root/'app/src/main/assets/www/header-poperechnik-silver.png'; orig=Image.open(header).convert('RGBA')
+# Preserve a clean alpha mask of the original title before the temporary 2.8.47 banner is composed.
+mask=Image.new('L',orig.size,0); source=orig.load(); target=mask.load()
+for yy in range(90,310):
+ for xx in range(120,1190):
+  r,g,b,a=source[xx,yy]
+  if a>0 and 165<=r<=245 and 3<=g-r<=9 and 5<=b-g<=12: target[xx,yy]=255
+mask.save(root/'app/src/main/assets/www/header-title-mask.png',optimize=True)
+word=orig.crop((149,97,1151,280)); W,H=2040,360
 banner=Image.new('RGBA',(W,H),(8,35,65,255)); px=banner.load()
 for y in range(H):
  t=y/(H-1); col=(7+int(4*t),31+int(12*t),58+int(17*t),255)
