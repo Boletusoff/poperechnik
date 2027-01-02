@@ -42,7 +42,7 @@ jobs:
           import re,sys
           root=Path(sys.argv[1])
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
-          assert re.search(r'versionCode\s+301\b',gradle)
+          assert re.search(r'versionCode\s+302\b',gradle)
           assert 'versionName "2.8.48"' in gradle
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=[
