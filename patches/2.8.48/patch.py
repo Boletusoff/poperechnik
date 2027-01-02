@@ -35,7 +35,7 @@ assert s.count(branch)==1
 s=s.replace(branch,'',1)
 anchor="window.nativePreviewPan=(dx,dy)=>{"
 assert s.count(anchor)==1
-s=s.replace(anchor,"window.nativePreviewSwipe=(direction)=>{if(!$('profilePreview').classList.contains('open')||profilePreviewZoom>1.001)return;navigateProfile(direction<0?1:-1);};\\n"+anchor,1)
+s=s.replace(anchor,"window.nativePreviewSwipe=(direction)=>{if(!$('profilePreview').classList.contains('open')||profilePreviewZoom>1.001)return;navigateProfile(direction<0?1:-1);};"+chr(10)+anchor,1)
 oldj="""            if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL){
                 scaleDetector.onTouchEvent(e);boolean used=gestureActive;
                 gestureActive=false;cancelledWebTouch=false;
