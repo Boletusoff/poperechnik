@@ -44,7 +44,7 @@ jobs:
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
           assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',gradle)
           assert re.search(r'versionCode\s+295\b',gradle)
-          assert re.search(r'versionName\s+["\']2\.8\.40["\']',gradle)
+          assert re.search(r'versionName\s+["\']2\.8\.41["\']',gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=["VERSION='2.8.41'","keyboardSizeControl",'data-size-step="-1"','data-size-step="1"',
           "let multiTouchGridActive=false,multiTouchSelectionSnapshot=null","let lastCellTap=null",
@@ -52,8 +52,10 @@ jobs:
           "if(!pinchActivated&&Math.abs(distance-pinchStartDistance)<7)return;",
           "appKeyboardSwipeStart","kb-hide-chevron","12.6px*var(--kb-scale,1)",
           "id=\"undo\" aria-label=\"Отменить\"><svg","id=\"redo\" aria-label=\"Повторить\"><svg",
-          "bottom:var(--kb-lift,48px)!important","id=\"memoryScreen\"","GOST Type B"]
+          "bottom:var(--kb-lift,48px)!important","id=\"memoryScreen\"","GOST Type B","rangeMenuTimer=setTimeout(()=>{if(!rangeMenuPress)return;rangeMenuOpened=true;hideKeyboard();openMenu();},650);","longPressTimer=setTimeout(()=>{longPressFired=true;dragging=false;hideKeyboard();inp.blur();openMenu();},650);"]
           for item in checks: assert item in html, "missing expected feature: "+item
+          assert "const shouldOpen=rangeMenuPress&&!rangeMenuOpened" not in html
+          assert "if(shouldOpen){rangeMenuOpened=true;hideKeyboard();openMenu();}" not in html
           for item in ("keyboardSizePanelOwnsTarget","blockedGridMultiTouch","updateKeyboardSizeFromTrack","id=\"keyboardSizeTrack\"","keyboardSizeTrackDrag"):
               assert item not in html, "obsolete code remains: "+item
           assert (root/"app/src/main/assets/www/gost_type_b.ttf").is_file()
