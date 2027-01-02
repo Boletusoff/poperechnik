@@ -51,7 +51,7 @@ jobs:
           assert re.search(r'versionCode\s+290\b',gradle)
           assert re.search(r'versionName\s+["\']2\.8\.36["\']',gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          checks=["VERSION='2.8.36'","first-sheet-stamp","continuation-sheet-stamp","stampEditButton","stampStorageKey","bottomDimY","ГОСТ Type B"]
+          checks=["VERSION='2.8.36'","first-sheet-stamp","continuation-sheet-stamp","stampEditButton","stampStorageKey","bottomDimY","GOST Type B"]
           for item in checks:
               assert item in html, "missing expected feature: "+item
           assert "localStorage.setItem(stampStorageKey" in html
