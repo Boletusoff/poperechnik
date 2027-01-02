@@ -48,7 +48,7 @@ jobs:
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=["VERSION='2.8.40'","keyboardSizeControl",'data-size-step="-1"','data-size-step="1"',
           "let multiTouchGridActive=false,multiTouchSelectionSnapshot=null","let lastCellTap=null",
-          "const modeCorner=!!(","if(!drag.moved){paintSelection();return;}",
+          "modeCorner=!!(","if(!drag.moved){paintSelection();return;}",
           "if(!pinchActivated&&Math.abs(distance-pinchStartDistance)<7)return;",
           "appKeyboardSwipeStart","kb-hide-chevron","12.6px*var(--kb-scale,1)",
           "id=\"undo\" aria-label=\"Отменить\"><svg","id=\"redo\" aria-label=\"Повторить\"><svg",
