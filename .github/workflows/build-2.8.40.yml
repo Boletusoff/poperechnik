@@ -107,13 +107,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.8.40-APK
-          path: $RUNNER_TEMP/popo/**/app/build/outputs/apk/release/app-release.apk
+          path: ${{ runner.temp }}/popo/**/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Poperechnik-2.8.40-SOURCE
-          path: $RUNNER_TEMP/Poperechnik_2.8.40_SOURCE.zip
+          path: ${{ runner.temp }}/Poperechnik_2.8.40_SOURCE.zip
           if-no-files-found: error
           retention-days: 30
       - name: Clean key
