@@ -73,7 +73,7 @@ banner.alpha_composite(word,((W-word.width)//2,97)); banner.save(header,optimize
 once('<header id="appHeader" role="button" aria-label="Открыть панель команд" aria-expanded="false"><img src="header-poperechnik-silver.png" alt="Поперечник — инженерные расчёты" draggable="false"></header>','<header id="appHeader" role="button" aria-label="Открыть панель команд" aria-expanded="false"><img src="header-poperechnik-silver.png" alt="Поперечник" draggable="false"><span id="appHeaderCredit">by Boletusoff</span></header>')
 credit='''
 header#appHeader{position:relative!important;}
-#appHeaderCredit{position:absolute;left:47%;top:74%;width:28%;height:22%;display:flex;align-items:center;justify-content:flex-start;overflow:visible;color:#e4edf5;font-family:"Sahajo Script",cursive;font-size:clamp(7px,2vw,14px);font-weight:400;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #001b35;pointer-events:none;}
+#appHeaderCredit{position:absolute;left:47%;top:74%;width:24%;height:22%;display:flex;align-items:center;justify-content:flex-start;overflow:visible;color:#e4edf5;font-family:"Sahajo Script",cursive;font-size:clamp(7px,2vw,14px);font-weight:400;line-height:1;white-space:nowrap;text-shadow:0 1px 2px #001b35;pointer-events:none;}
 '''
 s=s.replace('</style>',credit+'\n</style>',1)
 s=s.replace("VERSION='2.8.46'","VERSION='2.8.47'",1); g=re.sub(r'versionCode\s+300\b','versionCode 301',g,count=1); g=g.replace('versionName "2.8.46"','versionName "2.8.47"',1)
