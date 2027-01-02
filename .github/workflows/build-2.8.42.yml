@@ -44,7 +44,7 @@ jobs:
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
           assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',gradle)
           assert re.search(r'versionCode\s+296\b',gradle)
-          assert re.search(r"versionName\\s+2\\.8\\.42",gradle)
+          assert re.search(r"versionName\s+2\.8\.42",gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=["VERSION='2.8.42'","keyboardSizeControl",'data-size-step="-1"','data-size-step="1"',
           "let multiTouchGridActive=false,multiTouchSelectionSnapshot=null","let lastCellTap=null",
