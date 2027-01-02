@@ -3,7 +3,7 @@ import base64, re, sys
 from PIL import Image, ImageDraw
 root=Path(sys.argv[1]); hp=root/'app/src/main/assets/www/index.html'; gp=root/'app/build.gradle'; jp=root/'app/src/main/java/ru/poperechnik/app/MainActivity.java'
 s=hp.read_text(encoding='utf-8'); g=gp.read_text(encoding='utf-8'); j=jp.read_text(encoding='utf-8')
-assert "VERSION='2.8.47'" in s and re.search(r'versionCode\\s+301\\b',g) and 'versionName "2.8.47"' in g
+assert "VERSION='2.8.47'" in s and re.search(r'versionCode\s+301\b',g) and 'versionName "2.8.47"' in g
 def once(old,new,label):
  global s
  assert s.count(old)==1, f'{label}: expected exactly one occurrence, got {s.count(old)}'
@@ -68,9 +68,9 @@ newcss='''@font-face{font-family:"Sahajo Script";src:url("fonts/SahajoScript_PER
 #appHeader{background:#082744!important;box-shadow:none!important;}
 #appHeaderCredit{position:absolute;left:46.4%;top:68%;width:28.1%;height:10%;display:flex;align-items:center;justify-content:flex-start;overflow:visible;color:#fff;font-family:"Sahajo Script",cursive;font-size:clamp(5px,1.55vw,10px);font-weight:400;line-height:1;white-space:nowrap;text-shadow:none;transform:scaleX(4.6);transform-origin:left center;pointer-events:none;}'''
 once(oldcss,newcss,'Sahajo credit style')
-s=s.replace("VERSION='2.8.47'","VERSION='2.8.48'",1); g=re.sub(r'versionCode\\s+301\\b','versionCode 302',g,count=1); g=g.replace('versionName "2.8.47"','versionName "2.8.48"',1)
+s=s.replace("VERSION='2.8.47'","VERSION='2.8.48'",1); g=re.sub(r'versionCode\s+301\b','versionCode 302',g,count=1); g=g.replace('versionName "2.8.47"','versionName "2.8.48"',1)
 hp.write_text(s,encoding='utf-8'); gp.write_text(g,encoding='utf-8'); jp.write_text(j,encoding='utf-8')
-assert "VERSION='2.8.48'" in s and 'versionName "2.8.48"' in g and re.search(r'versionCode\\s+302\\b',g)
+assert "VERSION='2.8.48'" in s and 'versionName "2.8.48"' in g and re.search(r'versionCode\s+302\b',g)
 assert s.index('const axisX=sx(0)')<s.index('let out=txt(axisX,titleY')
 assert 'isCellInKeyboardZone' not in s and 'window.nativePreviewSwipe=' in s
 assert 'profilePageSlider' not in s and 'profilePageNumber' not in s
