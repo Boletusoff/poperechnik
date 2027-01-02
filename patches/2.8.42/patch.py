@@ -13,8 +13,8 @@ new="if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();return;}"
 assert s.count(old)==1, "Expected single-tap fill-handle branch not found or ambiguous"
 s=s.replace(old,new,1)
 s=s.replace("VERSION='2.8.41'","VERSION='2.8.42'",1)
-g=re.sub(r'versionCode\\s+295\\b','versionCode 296',g,count=1)
-g=re.sub(r'versionName\\s+["\\']2\\.8\\.41["\\']','versionName "2.8.42"',g,count=1)
+g=re.sub(r'versionCode\s+295\b','versionCode 296',g,count=1)
+g=re.sub(r'versionName\s+["\']2\.8\.41["\']','versionName "2.8.42"',g,count=1)
 html.write_text(s,encoding='utf-8')
 grad.write_text(g,encoding='utf-8')
 assert "if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();return;}" in s
