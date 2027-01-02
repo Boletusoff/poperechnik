@@ -47,4 +47,14 @@ assert re.search(r'versionCode\s+288\b',g) and "versionName '2.8.34'" in g
 g=re.sub(r'versionCode\s+288\b','versionCode 289',g)
 g=g.replace("versionName '2.8.34'","versionName '2.8.35'")
 hp.write_text(h,encoding='utf-8');jp.write_text(j,encoding='utf-8');gp.write_text(g,encoding='utf-8')
+# Make the existing groups of three soil-hatch strokes under the header profile clearer.
+asset=root/'app/src/main/assets/www/header-poperechnik-silver.png'
+if asset.exists():
+    from PIL import Image,ImageDraw
+    im=Image.open(asset).convert('RGBA'); draw=ImageDraw.Draw(im)
+    for group in range(11):
+        x=1402+group*52
+        for offset in (0,7,14):
+            draw.line((x+offset,291,x+offset+12,275),fill=(218,221,227,255),width=3)
+    im.save(asset)
 print('2.8.35 patch applied')
