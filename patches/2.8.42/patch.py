@@ -19,6 +19,6 @@ html.write_text(s,encoding='utf-8')
 grad.write_text(g,encoding='utf-8')
 assert "if(!drag.moved){fillMode=(fillMode+1)%3;paintSelection();return;}" in s
 assert "VERSION='2.8.42'" in s
-assert re.search(r"versionCode\s+295\b",g)
+assert re.search(r"versionCode\s+296\b",g)
 assert 'versionName "2.8.42"' in g
 print("2.8.42 marker tap-to-cycle patch applied")
