@@ -48,7 +48,7 @@ jobs:
           root=Path(sys.argv[1])
           gradle=(root/"app/build.gradle").read_text(encoding="utf-8")
           assert re.search(r'applicationId\s+["\']boletusoff\.poperechnik["\']',gradle)
-          assert re.search(r'versionCode\s+291\b',gradle)
+          assert re.search(r'versionCode\s+292\b',gradle)
           assert re.search(r'versionName\s+["\']2\.8\.37["\']',gradle)
           html=(root/"app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           checks=[
@@ -106,7 +106,7 @@ jobs:
           APK_SHA="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2);exit}' "$RUNNER_TEMP/apksigner.txt")"
           test -n "$APK_SHA" && test "$KEY_SHA" = "$APK_SHA"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='boletusoff.poperechnik' versionCode='291' versionName='2.8.38'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='boletusoff.poperechnik' versionCode='292' versionName='2.8.38'"
       - name: Package patched source
         shell: bash
         run: |
