@@ -52,11 +52,11 @@ j=j.replace(oldj,newj,1)
 # Use the title mask saved by the preceding 2.8.47 patch, rather than the old flattened banner.
 mask_path=root/'app/src/main/assets/www/header-title-mask.png'
 assert mask_path.is_file(), 'missing preserved title mask'
-mask=Image.open(mask_path).convert('RGBA'); W,H=2040,360
+mask=Image.open(mask_path).convert('L'); W,H=2040,360
 banner=Image.new('RGBA',(W,H),(8,39,68,255)); d=ImageDraw.Draw(banner,'RGBA')
 for x in range(0,W+1,24): d.line((x,0,x,H),fill=(137,180,210,26 if x%120 else 42),width=1)
 for y in range(0,H+1,24): d.line((0,y,W,y),fill=(137,180,210,26 if y%120 else 42),width=1)
-alpha=mask.getchannel('A'); bbox=alpha.getbbox(); assert bbox
+alpha=mask; bbox=alpha.getbbox(); assert bbox
 alpha=alpha.crop(bbox); white=Image.new('RGBA',alpha.size,(255,255,255,0)); white.putalpha(alpha)
 banner.alpha_composite(white,((W-alpha.width)//2,bbox[1]))
 banner.save(root/'app/src/main/assets/www/header-poperechnik-silver.png',optimize=True)
